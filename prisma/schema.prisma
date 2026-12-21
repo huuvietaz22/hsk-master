@@ -6,3 +6,134 @@ datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
 }
+
+// Nội dung học tập. Các trường *Json lưu chuỗi đã kiểm tra bằng lib/types.ts.
+model Vocabulary {
+  id           Int      @id @default(autoincrement())
+  hanzi        String   @unique
+  pinyin       String
+  toneNumbers  String
+  hanViet      String
+  meaningVi    String
+  hsk2Level    Int?
+  hsk3Level    Int?
+  partOfSpeech String
+  radical      String
+  mnemonic     String
+  examplesJson String
+  audioUrl     String?
+  srsCard      SrsCard?
+}
+
+model Unit {
+  id             Int    @id @default(autoincrement())
+  slug           String @unique
+  hskLevel       Int
+  orderIndex     Int
+  title          String
+  topic          String
+  vocabHanziJson String
+  grammarJson    String
+  readingJson    String
+}
+
+model MockExam {
+  id              Int           @id @default(autoincrement())
+  slug            String        @unique
+  hskLevel        Int
+  title           String
+  durationMinutes Int
+  sectionsJson    String
+  attempts        ExamAttempt[]
+}
+
+enum OfficeCategory {
+  WeChat
+  Email
+  Meeting
+  Boss
+  Colleague
+  Negotiation
+}
+
+model OfficeScenario {
+  id                   Int            @id @default(autoincrement())
+  slug                 String         @unique
+  category             OfficeCategory
+  title                String
+  level                Int
+  dialogueJson         String
+  keyPhrasesJson       String
+  roleplaySystemPrompt String
+}
+
+// Tiến độ cá nhân. Không xóa dây chuyền khi cập nhật nội dung.
+model SrsCard {
+  id            Int        @id @default(autoincrement())
+  vocabId       Int        @unique
+  vocabHanzi    String     @unique
+  due           DateTime
+  stability     Float
+  difficulty    Float
+  elapsedDays   Int
+  scheduledDays Int
+  reps          Int
+  lapses        Int
+  state         Int
+  lastReview    DateTime?
+  vocabulary    Vocabulary @relation(fields: [vocabId], references: [id], onDelete: Restrict)
+}
+
+enum ExamMode {
+  full
+  listening
+  reading
+  writing
+}
+
+model ExamAttempt {
+  id                 Int      @id @default(autoincrement())
+  examId             Int
+  examSlug           String
+  mode               ExamMode
+  scoreTotal         Float
+  scoreBreakdownJson String
+  userAnswersJson    String
+  aiFeedbackJson     String
+  createdAt          DateTime @default(now())
+  exam               MockExam @relation(fields: [examId], references: [id], onDelete: Restrict)
+}
+
+enum MistakeSource {
+  vocab
+  exam
+  office
+}
+
+model MistakeNote {
+  id          Int           @id @default(autoincrement())
+  sourceType  MistakeSource
+  refKey      String
+  contentJson String
+  noteVi      String
+  resolved    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+}
+
+model StudyLog {
+  id             Int    @id @default(autoincrement())
+  dateKey        String @unique
+  minutesStudied Int
+  cardsReviewed  Int
+  unitsCompleted Int
+}
+
+model UserSettings {
+  id               Int     @id @default(1)
+  dailyGoalMinutes Int     @default(20)
+  targetHskLevel   Int     @default(1)
+  showPinyin       Boolean @default(true)
+  showToneColors   Boolean @default(true)
+  showTranslation  Boolean @default(true)
+  theme            String  @default("light")
+}
