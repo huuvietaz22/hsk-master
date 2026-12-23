@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "import:content": "tsx prisma/import-content.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
