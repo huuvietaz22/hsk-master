@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { preferencesSchema } from "./preferences";
+import { aiFeedbackJsonSchema, contentJsonSchema, scoreBreakdownJsonSchema, userAnswersJsonSchema } from "./types";
+
+const count = z.int32().nonnegative();
+const key = z.string().trim().min(1);
+const instant = z.iso.datetime().refine((value) => Number.isFinite(Date.parse(value)));
+
+// Các trường JSON được xuất dưới dạng đối tượng để kiểm tra cả nội dung lồng nhau.
+const card = z.strictObject({
+  vocabHanzi: key, due: instant, lastReview: instant.nullable(),
+  stability: z.number().nonnegative(), difficulty: z.number().min(0).max(10),
+  elapsedDays: count, scheduledDays: count, reps: count, lapses: count, state: count.max(3),
+}).refine((c) => c.lapses <= c.reps && (c.state === 0 || (c.lastReview !== null && c.reps > 0)));
+
+const attempt = z.strictObject({
+  examSlug: key, mode: z.enum(["full", "listening", "reading", "writing"]),
+  scoreTotal: z.number().nonnegative(), createdAt: instant,
+  scoreBreakdownJson: scoreBreakdownJsonSchema, userAnswersJson: userAnswersJsonSchema,
+  aiFeedbackJson: aiFeedbackJsonSchema,
+}).refine((a) => {
+  const parts = Object.values(a.scoreBreakdownJson);
+  if (!parts.length || (a.mode !== "full" && (parts.length !== 1 || !a.scoreBreakdownJson[a.mode]))) return false;
+  if (Object.keys(a.aiFeedbackJson).length && !a.scoreBreakdownJson.writing) return false;
+  return [...parts, ...Object.values(a.aiFeedbackJson)].every((part) => part.score <= part.maxScore)
+    && Math.abs(parts.reduce((total, part) => total + part.score, 0) - a.scoreTotal) < 0.0001;
+});
+
+const note = z.strictObject({
+  sourceType: z.enum(["vocab", "exam", "office"]), refKey: key,
+  contentJson: contentJsonSchema, noteVi: z.string(), resolved: z.boolean(), createdAt: instant,
+});
+const log = z.strictObject({ dateKey: z.iso.date(), minutesStudied: count, cardsReviewed: count, unitsCompleted: count });
+
+export const backupSchema = z.strictObject({
+  schemaVersion: z.literal(1), timestamp: instant,
+  srsCards: z.array(card).refine((rows) => new Set(rows.map((c) => c.vocabHanzi)).size === rows.length),
+  examAttempts: z.array(attempt), mistakeNotes: z.array(note),
+  studyLogs: z.array(log).refine((rows) => new Set(rows.map((l) => l.dateKey)).size === rows.length),
+  userSettings: preferencesSchema.extend({ id: z.literal(1) }).nullable(),
+});
+export type ProgressBackup = z.infer<typeof backupSchema>;

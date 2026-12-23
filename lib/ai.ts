@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import OpenAI, { APIConnectionError, APIError } from "openai";
+import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError } from "openai";
 import { z } from "zod";
 
 const retryDelays = [1_000, 2_000, 4_000];
@@ -83,7 +83,13 @@ export async function callAiJson<T>(
         if (error instanceof SyntaxError || error instanceof z.ZodError) {
           throw new AiError("Phản hồi AI không đúng định dạng. Vui lòng thử lại.", 502);
         }
-        throw new AiError("9Router tạm thời không phản hồi. Vui lòng thử lại.", 503);
+        if (error instanceof APIConnectionTimeoutError || (error instanceof APIError && (error.status === 408 || error.status === 504))) {
+          throw new AiError("9Router phản hồi quá lâu. Hãy thử lại.", 504);
+        }
+        if (error instanceof APIConnectionError) {
+          throw new AiError("Không kết nối được với 9Router. Hãy kiểm tra dịch vụ và thử lại.", 503);
+        }
+        throw new AiError("9Router đang bận. Vui lòng thử lại sau ít phút.", 503);
       }
       await delay(retryDelays[attempt]);
     }
