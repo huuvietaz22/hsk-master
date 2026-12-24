@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { BackupConflict, exportProgress, InvalidBackup, restoreProgress } from "../lib/backup";
-import { backupSchema } from "../lib/backup-schema";
+import { backupSchema, withoutBackupOwners } from "../lib/backup-schema";
 import { unit1 } from "../prisma/seed-data/unit-1";
 import { exams } from "../prisma/seed-data/exams";
 
@@ -75,6 +75,16 @@ test("Đọc được bản sao v1 có nhiều lỗi cùng từ, có hoặc khô
     const legacy = { ...progress, mistakeNotes, userSettings };
     assert.deepEqual(backupSchema.parse(legacy), legacy);
   }
+});
+
+test("Tệp nhập loại bỏ userId ở cả năm nhóm trước khi gắn tài khoản từ phiên", () => {
+  const userId = "other-owner";
+  const addOwner = (row: object) => ({ ...row, userId });
+  const file = { ...progress, userId, srsCards: progress.srsCards.map(addOwner),
+    examAttempts: progress.examAttempts.map(addOwner), mistakeNotes: progress.mistakeNotes.map(addOwner),
+    studyLogs: progress.studyLogs.map(addOwner), userSettings: { ...progress.userSettings, userId } };
+  assert.deepEqual(backupSchema.parse(withoutBackupOwners(file)), progress);
+  assert.equal(backupSchema.safeParse(withoutBackupOwners({ ...file, users: [] })).success, false);
 });
 
 test("Không nhận mã tài khoản hoặc khóa cài đặt nội bộ trong bản sao", () => {

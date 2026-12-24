@@ -7,6 +7,7 @@ import { createChineseAudioPlayer } from "@/lib/audio";
 import { polishInput, polishOutput, type PolishResult } from "@/lib/office";
 import { UnitSentence } from "./UnitSentence";
 import { aiErrorMessage } from "./AiFeedback";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 
 const styles = [
   { key: "casualColleague", title: "Thân mật với đồng nghiệp", Icon: MessageCircle },
@@ -81,6 +82,7 @@ function PolishCard({ style, version }: {
 }
 
 export function OfficePolisher() {
+  const accountFetch = useAccountFetch();
   const [draft, setDraft] = useState({ text: "", context: "" });
   const [state, setState] = useState<RequestState>({ status: "idle" });
   const input = polishInput.safeParse(draft);
@@ -104,7 +106,7 @@ export function OfficePolisher() {
     pending.current = controller;
     setState({ status: "loading" });
     try {
-      const response = await fetch("/api/ai/polish", {
+      const response = await accountFetch("/api/ai/polish", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input.data), signal: controller.signal,
       });

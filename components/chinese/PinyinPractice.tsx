@@ -63,7 +63,7 @@ export function PinyinPractice({ words }: { words: HskWord[] }) {
     const fallback = "Chưa lưu được vào Sổ lỗi sai.";
     try {
       const response = await fetch("/api/hsk/pinyin", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "X-Expected-User": userId ?? "" },
         body: JSON.stringify({ hanzi: word.hanzi, answer, withTones }),
         signal: AbortSignal.timeout(15000),
       });

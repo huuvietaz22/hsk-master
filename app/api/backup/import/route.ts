@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth-guard";
 import { BackupConflict, InvalidBackup, restoreProgress } from "@/lib/backup";
 import { prisma } from "@/lib/prisma";
+import { withoutBackupOwners } from "@/lib/backup-schema";
 
 export async function POST(request: Request) {
   const user = await requireUser();
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Không đọc được tệp JSON. Chưa thay đổi dữ liệu." }, { status: 400 });
   }
   try {
-    const summary = await restoreProgress(prisma, data, user.id);
+    const summary = await restoreProgress(prisma, withoutBackupOwners(data), user.id);
     return Response.json({ restored: true, summary }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof InvalidBackup) return Response.json({ error: error.message }, { status: 400 });

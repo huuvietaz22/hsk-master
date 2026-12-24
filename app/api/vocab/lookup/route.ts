@@ -1,14 +1,18 @@
-import { optionalUserId } from "@/lib/auth-guard";
+import { requireUser } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import type { VocabularyLookup } from "@/lib/study";
 import { examplesJsonSchema } from "@/lib/types";
 
 export async function GET(request: Request) {
-  const hanzi = new URL(request.url).searchParams.get("hanzi")?.trim();
+  const params = new URL(request.url).searchParams;
+  // Chế độ từ điển công khai không bao giờ truy vấn thẻ cá nhân.
+  const user = params.get("view") === "public" ? null : await requireUser();
+  if (user instanceof Response) return user;
+  const hanzi = params.get("hanzi")?.trim();
   if (!hanzi || hanzi.length > 100) {
     return Response.json({ error: "Hãy nhập từ cần tra." }, { status: 400 });
   }
-  const userId = await optionalUserId();
+  const userId = user?.id;
   try {
     const [entry, card] = await Promise.all([
       prisma.vocabulary.findUnique({ where: { hanzi } }),

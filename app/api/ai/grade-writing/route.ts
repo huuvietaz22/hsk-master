@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!body.success) return Response.json({ error: "Hãy gửi cấp HSK 3–6, đề bài và nội dung bài viết." }, { status: 400 });
   const { hskLevel, prompt, userAnswer } = body.data;
   try {
-    const grade = await callAiJson([
+    const grade = await callAiJson(user.id, [
       { role: "system", content: instructions },
       { role: "user", content: JSON.stringify(body.data) },
     ], writingGrade);

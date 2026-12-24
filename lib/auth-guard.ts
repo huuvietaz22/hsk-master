@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { safeCallback } from "./auth-validation";
@@ -22,6 +23,11 @@ export async function requireUser() {
   const session = await getCurrentSession();
   if (!session) return denied(401, "Bạn cần đăng nhập để tiếp tục.");
   if (session.user.status !== "ACTIVE") return denied(403, "Tài khoản của bạn đã bị khóa.");
+  // Cookie có thể đã đổi tài khoản ở thẻ khác. Header chỉ dùng để từ chối, không chọn chủ dữ liệu.
+  const expected = (await headers()).get("X-Expected-User");
+  if (expected !== null && expected !== session.user.id) {
+    return denied(403, "Tài khoản đã thay đổi. Hãy tải lại trang trước khi tiếp tục.");
+  }
   return session.user;
 }
 

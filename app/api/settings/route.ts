@@ -1,11 +1,12 @@
-import { optionalUserId, requireUser } from "@/lib/auth-guard";
+import { requireUser } from "@/lib/auth-guard";
 import { preferencesSchema } from "@/lib/preferences";
 import { prisma } from "@/lib/prisma";
 import { getStudyStreak } from "@/lib/study-log";
 
 export async function GET() {
-  const userId = await optionalUserId();
-  if (!userId) return Response.json({ settings: null, streak: 0 }, { headers: { "Cache-Control": "private, no-store" } });
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+  const userId = user.id;
   try {
     const [settings, streak] = await Promise.all([
       prisma.userSettings.findUnique({ where: { userId }, select: {

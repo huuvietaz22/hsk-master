@@ -27,7 +27,7 @@ export function SaveCard({ hanzi, inSrs, compact = false, onLogin }: LookupProps
     try {
       const response = await fetch("/api/srs/add", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Expected-User": userId },
         body: JSON.stringify({ hanzi }),
       });
       if (response.status === 401 || response.status === 403) return { saved: false, error: "", loginRequired: true };
@@ -67,6 +67,7 @@ export function SaveCard({ hanzi, inSrs, compact = false, onLogin }: LookupProps
 type LookupResult = VocabularyLookup | { error: string; missing: boolean };
 
 function LookupEntry({ hanzi, onLogin }: LookupProps) {
+  const userId = useStudyUserId();
   const { settings: { showToneColors } } = useTheme();
   const [result, setResult] = useState<LookupResult | null>(null);
   const [audioFailed, setAudioFailed] = useState(false);
@@ -80,8 +81,10 @@ function LookupEntry({ hanzi, onLogin }: LookupProps) {
     async function lookup() {
       const fallback = "Không thể tra từ. Vui lòng thử lại.";
       try {
-        const response = await fetch(`/api/vocab/lookup?hanzi=${encodeURIComponent(hanzi)}`, {
-          signal, cache: "no-store",
+        const query = new URLSearchParams({ hanzi });
+        if (!userId) query.set("view", "public");
+        const response = await fetch(`/api/vocab/lookup?${query}`, {
+          signal, cache: "no-store", headers: userId ? { "X-Expected-User": userId } : undefined,
         });
         const data: VocabularyLookup | { error: string } = await response.json();
         if (signal.aborted) return;
@@ -96,7 +99,7 @@ function LookupEntry({ hanzi, onLogin }: LookupProps) {
     }
     void lookup();
     return () => controller.abort();
-  }, [hanzi, result]);
+  }, [hanzi, result, userId]);
 
   useEffect(() => () => {
     audio.current?.stop();

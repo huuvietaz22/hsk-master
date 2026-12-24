@@ -30,6 +30,11 @@ export async function POST(request: Request) {
   const { cardId, vocabId, rating, expectedReps, elapsedMs, clock } = body.data;
   try {
     const result = await retryConcurrentCreate(() => prisma.$transaction(async (tx) => {
+      // Chờ khôi phục tiến độ của chính tài khoản này hoàn tất trước khi đọc lịch ôn.
+      const [owner] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "User" WHERE "id" = ${userId} AND "status" = 'ACTIVE' FOR KEY SHARE
+      `;
+      if (!owner) return "inactive";
       const now = new Date();
       const day = dateKey(now);
       let current: SrsCard | null = null;
@@ -65,6 +70,7 @@ export async function POST(request: Request) {
         card: toSnapshot({ ...current, ...next }), clock: time.clock, mastered: isMastered(next),
       } satisfies ReviewResult;
     }));
+    if (result === "inactive") return Response.json({ error: "Tài khoản không còn hoạt động." }, { status: 403 });
     if (!result) return Response.json({ error: "Không tìm thấy thẻ hoặc từ vựng." }, { status: 404 });
     if (result === "stale") {
       return Response.json({ error: "Thẻ đã được ôn hoặc chưa đến hạn. Hãy tải lại danh sách." }, { status: 409 });

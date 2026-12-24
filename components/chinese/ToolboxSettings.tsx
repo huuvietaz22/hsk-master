@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { FileJson, LoaderCircle, ShieldCheck, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/components/layout/ThemeProvider";
-import { backupSchema, type ProgressBackup } from "@/lib/backup-schema";
+import { backupSchema, withoutBackupOwners, type ProgressBackup } from "@/lib/backup-schema";
 import { BackupButton } from "./BackupButton";
 
 function Restore() {
   const router = useRouter();
+  const accountFetch = useAccountFetch();
   const { refreshStreak, replaceSettings, flushSettings } = useTheme();
   const [selection, setSelection] = useState<{ file: File; data: ProgressBackup }>();
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,7 @@ function Restore() {
     setError("");
     setSummary("");
     try {
-      const data = backupSchema.parse(JSON.parse(await file.text()));
+      const data = backupSchema.parse(withoutBackupOwners(JSON.parse(await file.text())));
       setSelection({ file, data });
     } catch {
       setError("Tệp không hợp lệ hoặc không đúng phiên bản sao lưu. Chưa thay đổi dữ liệu.");
@@ -37,7 +39,7 @@ function Restore() {
     form.set("file", selection.file);
     try {
       await flushSettings();
-      const response = await fetch("/api/backup/import", { method: "POST", body: form });
+      const response = await accountFetch("/api/backup/import", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) { setError(result.error || "Không thể khôi phục. Hãy thử lại."); return; }
       const settings = selection.data.userSettings;
@@ -118,12 +120,18 @@ export function ToolboxSettings() {
           <Switch aria-label="Bật chế độ tối" checked={settings.theme === "dark"} onCheckedChange={(dark) => changeSettings({ theme: dark ? "dark" : "light" })} />
         </label>
       </section>
-      <section className="panel space-y-5 p-5 sm:p-6">
-        <h2 className="section-title flex items-center gap-2"><ShieldCheck size={21} className="text-brand" /> Bảo vệ tiến độ</h2>
-        <p className="text-muted-foreground">Bản sao lưu gồm thẻ SRS, lịch sử thi, sổ lỗi sai, nhật ký học và cài đặt. Tệp có chứa bài làm cá nhân, hãy lưu ở nơi riêng tư.</p>
-        <BackupButton />
-        <Restore />
-      </section>
+      <ProgressBackupPanel />
     </div>
+  );
+}
+
+export function ProgressBackupPanel() {
+  return (
+    <section className="panel space-y-5 p-5 text-sm leading-relaxed sm:p-6">
+      <h2 className="section-title flex items-center gap-2"><ShieldCheck size={21} className="text-brand" /> Sao lưu và khôi phục</h2>
+      <p className="text-muted-foreground">Bản sao lưu gồm thẻ SRS, lịch sử thi, sổ lỗi sai, nhật ký học và cài đặt. Tệp có chứa bài làm cá nhân, hãy lưu ở nơi riêng tư.</p>
+      <BackupButton />
+      <Restore />
+    </section>
   );
 }

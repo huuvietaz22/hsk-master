@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { useTheme } from "@/components/layout/ThemeProvider";
 
 export function BackupButton({ className }: { className?: string }) {
   const { flushSettings } = useTheme();
+  const accountFetch = useAccountFetch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function download() {
@@ -14,7 +16,7 @@ export function BackupButton({ className }: { className?: string }) {
     setError(false);
     try {
       await flushSettings();
-      const response = await fetch("/api/backup/export", { cache: "no-store" });
+      const response = await accountFetch("/api/backup/export", { cache: "no-store" });
       if (!response.ok) throw new Error();
       const file = await response.blob();
       const url = URL.createObjectURL(file);

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { Moon, Sun } from "lucide-react";
 import type { Preferences } from "@/lib/study";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ function applyTheme(theme: Preferences["theme"]) {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { data } = useSession();
   const canSync = data?.user.status === "ACTIVE";
+  const accountFetch = useAccountFetch();
   const [settings, setSettings] = useState(defaults);
   const [streak, setStreak] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -42,7 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     async function load() {
       let initial: Preferences = { ...defaults, theme: localTheme };
       try {
-        const response = canSync ? await fetch("/api/settings", { signal: controller.signal, cache: "no-store" }) : null;
+        const response = canSync ? await accountFetch("/api/settings", { signal: controller.signal, cache: "no-store" }) : null;
         if (response?.ok) {
           const result: { settings: Preferences | null; streak: number } = await response.json();
           if (controller.signal.aborted) return;
@@ -57,13 +59,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
     void load();
     return () => controller.abort();
-  }, [canSync]);
+  }, [canSync, accountFetch]);
 
   async function refreshStreak() {
     const signal = requests.current?.signal;
     if (!canSync || !signal || signal.aborted) return;
     try {
-      const response = await fetch("/api/settings", { cache: "no-store", signal });
+      const response = await accountFetch("/api/settings", { cache: "no-store", signal });
       if (response.ok) setStreak((await response.json()).streak);
     } catch { /* Lượt ôn đã lưu, không chặn thẻ tiếp theo nếu mất mạng. */ }
   }
@@ -80,7 +82,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     writes.current = writes.current.then(async () => {
       if (signal.aborted) return;
       try {
-        const response = await fetch("/api/settings", {
+        const response = await accountFetch("/api/settings", {
           method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch), signal,
         });
         if (signal.aborted) return;

@@ -1,17 +1,20 @@
 import { setTimeout as delay } from "node:timers/promises";
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError } from "openai";
 import { z } from "zod";
+import { consumeAiQuota, refundAiQuota, type AiQuota } from "./ai-quota";
 
 const retryDelays = [1_000, 2_000, 4_000];
 let client: OpenAI | undefined;
 
 export class AiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly quota?: AiQuota) {
     super(message);
   }
 
   toResponse() {
-    return Response.json({ error: this.message }, { status: this.status });
+    return Response.json({ error: this.message, quota: this.quota }, {
+      status: this.status, headers: { "Cache-Control": "private, no-store" },
+    });
   }
 }
 
@@ -62,7 +65,34 @@ function retryable(error: unknown) {
     (error.status === 408 || error.status === 429 || error.status >= 500);
 }
 
+// Chỉ tính một lượt cho cả chuỗi retry. Mọi route phải xác thực và kiểm tra đầu vào trước khi gọi.
 export async function callAiJson<T>(
+  userId: string,
+  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+  zodSchema: z.ZodType<T>,
+): Promise<T> {
+  const decision = await consumeAiQuota(userId);
+  if ("reason" in decision) {
+    if (decision.reason === "banned") throw new AiError("Tài khoản của bạn đã bị khóa.", 403);
+    throw new AiError("Bạn cần đăng nhập để tiếp tục.", 401);
+  }
+  const { allowed, ...quota } = decision;
+  if (!allowed) {
+    throw new AiError(`Bạn đã dùng hết lượt trợ lý AI hôm nay (${quota.used}/${quota.quota}). Vui lòng quay lại vào ngày mai.`, 429, quota);
+  }
+  try {
+    return await requestAiJson(messages, zodSchema);
+  } catch (error) {
+    try {
+      await refundAiQuota(userId, quota.dateKey);
+    } catch {
+      console.error("Không thể hoàn lượt AI sau khi yêu cầu thất bại.");
+    }
+    throw error;
+  }
+}
+
+async function requestAiJson<T>(
   messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
   zodSchema: z.ZodType<T>,
 ): Promise<T> {

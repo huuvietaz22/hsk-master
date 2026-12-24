@@ -17,5 +17,6 @@ export async function aiErrorMessage(response: Response) {
   if (data && typeof data === "object" && "error" in data && typeof data.error === "string" && data.error.trim()) {
     return data.error;
   }
+  if (response.status === 429) return "Bạn đã dùng hết lượt trợ lý AI hôm nay. Lượt mới được cấp lúc 0 giờ Việt Nam.";
   return "Không kết nối được với 9Router. Hãy kiểm tra dịch vụ và thử lại.";
 }

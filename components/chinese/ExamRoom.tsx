@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, Flag, Send } from "lucide-react";
 import { z } from "zod";
@@ -87,6 +88,7 @@ function QuestionGrid({ paper, draft, goTo }: { paper: ExamPaper; draft: Draft; 
 
 function Session({ paper, draftKey }: { paper: ExamPaper; draftKey: string }) {
   const router = useRouter();
+  const accountFetch = useAccountFetch();
   const { refreshStreak } = useTheme();
   const [draft, setDraft] = useState(() => loadDraft(draftKey, paper));
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.floor((Date.now() - draft.started) / 1000)));
@@ -128,7 +130,7 @@ function Session({ paper, draftKey }: { paper: ExamPaper; draftKey: string }) {
       for (const [i, q] of writing.entries()) {
         if (q.skill !== "writing" || frozen.aiFeedback[q.id]) continue;
         setNotice(`AI đang chấm phần Viết · ${i + 1}/${writing.length}`);
-        const response = await fetch("/api/ai/grade-writing", {
+        const response = await accountFetch("/api/ai/grade-writing", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ hskLevel: paper.hskLevel, prompt: writingPrompt(q), userAnswer: draft.answers[q.id] }),
         });
@@ -144,7 +146,7 @@ function Session({ paper, draftKey }: { paper: ExamPaper; draftKey: string }) {
         setCanResume(saveDraft(draftKey, frozen));
       }
       setNotice("Đang chấm điểm và lưu bài thi…");
-      const response = await fetch(`/api/exams/${encodeURIComponent(paper.slug)}/submit`, {
+      const response = await accountFetch(`/api/exams/${encodeURIComponent(paper.slug)}/submit`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: paper.mode, answers: frozen.answers, aiFeedback: frozen.aiFeedback, receipts: frozen.receipts,

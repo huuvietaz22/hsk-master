@@ -43,3 +43,22 @@ export const backupSchema = z.strictObject({
   userSettings: z.strictObject({ ...preferencesSchema.shape, id: z.literal(1) }).nullable(),
 });
 export type ProgressBackup = z.infer<typeof backupSchema>;
+
+// Chỉ bỏ trường chủ sở hữu ở cấp bản ghi. Không sửa nội dung bài làm hay chấp nhận ID nội bộ khác.
+export function withoutBackupOwners(input: unknown): unknown {
+  function clean(value: unknown) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || !("userId" in value)) return value;
+    const copy: Record<string, unknown> = { ...value };
+    delete copy.userId;
+    return copy;
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const file: Record<string, unknown> = { ...input };
+  delete file.userId;
+  for (const key of ["srsCards", "examAttempts", "mistakeNotes", "studyLogs"]) {
+    const rows = file[key];
+    if (Array.isArray(rows)) file[key] = rows.map(clean);
+  }
+  file.userSettings = clean(file.userSettings);
+  return file;
+}

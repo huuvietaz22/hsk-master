@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const input = polishInput.safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json({ error: "Hãy nhập câu tiếng Trung và kiểm tra độ dài ngữ cảnh." }, { status: 400 });
   try {
-    const result = await callAiJson([
+    const result = await callAiJson(user.id, [
       { role: "system", content: instructions }, { role: "user", content: JSON.stringify(input.data) },
     ], polishOutput);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

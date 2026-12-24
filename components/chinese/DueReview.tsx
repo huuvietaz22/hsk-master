@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import type { HskWord } from "@/lib/hsk-types";
 import { FlashcardDeck } from "./FlashcardDeck";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 
 export function DueReview() {
+  const accountFetch = useAccountFetch();
   const [cards, setCards] = useState<HskWord[] | null>();
   const [attempt, setAttempt] = useState(0);
   const [complete, setComplete] = useState(false);
@@ -13,7 +15,7 @@ export function DueReview() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/srs/due", { cache: "no-store", signal: controller.signal });
+        const response = await accountFetch("/api/srs/due", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error();
         const data: { cards: HskWord[] } = await response.json();
         if (controller.signal.aborted) return;
@@ -26,7 +28,7 @@ export function DueReview() {
     }
     void load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, accountFetch]);
 
   if (cards === undefined) return <p role="status" className="panel p-8 text-center text-sm text-muted-foreground">Đang tải thẻ đến hạn…</p>;
   return (

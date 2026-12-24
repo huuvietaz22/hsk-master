@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const body = explainRequest.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Thông tin câu hỏi hoặc đáp án chưa hợp lệ." }, { status: 400 });
   try {
-    const result = await callAiJson([
+    const result = await callAiJson(user.id, [
       { role: "system", content: instructions },
       { role: "user", content: JSON.stringify(body.data) },
     ], deepExplanation);

@@ -1,11 +1,12 @@
-import { optionalUserId } from "@/lib/auth-guard";
+import { requireUser } from "@/lib/auth-guard";
 import { getHskUnit } from "@/lib/hsk";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const { slug } = await params;
-  const userId = await optionalUserId();
   try {
-    const unit = await getHskUnit(slug, userId);
+    const unit = await getHskUnit(slug, user.id);
     if (!unit) return Response.json({ error: "Không tìm thấy bài học." }, { status: 404 });
     return Response.json(unit, { headers: { "Cache-Control": "no-store" } });
   } catch {

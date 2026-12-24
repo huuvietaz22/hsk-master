@@ -8,6 +8,7 @@ import { playChineseAudio } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { UnitSentence } from "./UnitSentence";
 import { AiPending, aiErrorMessage } from "./AiFeedback";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { deepExplanation, type Explanation } from "@/lib/exam-ai";
 
 function WritingReview({ feedback }: { feedback: WritingFeedback }) {
@@ -41,6 +42,7 @@ type Reviewed = ExamResult["review"][number];
 function ExplainMistake({ question, item, level }: {
   question: Exclude<PublicQuestion, { skill: "writing" }>; item: Reviewed; level: number;
 }) {
+  const accountFetch = useAccountFetch();
   const [explanation, setExplanation] = useState<Explanation>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +50,7 @@ function ExplainMistake({ question, item, level }: {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/ai/explain-mistake", {
+      const response = await accountFetch("/api/ai/explain-mistake", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hskLevel: level, skill: question.skill, question: question.question, options: question.options,

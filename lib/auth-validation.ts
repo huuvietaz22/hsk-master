@@ -7,6 +7,16 @@ const password = z.string({ error: "Hãy nhập mật khẩu." }).min(8, "Mật 
   .refine((value) => !!value.trim(), "Mật khẩu không thể chỉ gồm khoảng trắng.")
   .refine((value) => new TextEncoder().encode(value).length <= 72, "Mật khẩu vượt quá 72 byte. Hãy dùng mật khẩu ngắn hơn.");
 
+export const profileNameSchema = z.strictObject({
+  name: z.string({ error: "Hãy nhập tên hiển thị." }).trim()
+    .min(2, "Tên hiển thị cần ít nhất 2 ký tự.").max(60, "Tên hiển thị tối đa 60 ký tự."),
+});
+
+export const changePasswordSchema = z.strictObject({
+  currentPassword: password.optional(),
+  newPassword: password,
+});
+
 export const credentialsSchema = z.object({ email: emailSchema, password });
 export const registrationSchema = z.strictObject({
   name: z.string({ error: "Hãy nhập tên." }).trim().min(1, "Hãy nhập tên.").max(80, "Tên tối đa 80 ký tự."),

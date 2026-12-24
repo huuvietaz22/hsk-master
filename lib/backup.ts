@@ -53,6 +53,7 @@ export async function exportProgress(db: PrismaClient, userId: string): Promise<
 
 /** Dùng khóa tự nhiên của nội dung ở máy đích. Không bao giờ nhận ID nội bộ từ tệp. */
 export async function restoreProgress(db: PrismaClient, input: unknown, userId: string) {
+  if (!userId) throw new BackupConflict("Chưa xác định được tài khoản cần khôi phục.");
   const parsed = backupSchema.safeParse(input);
   if (!parsed.success) {
     throw new InvalidBackup("Bản sao lưu sai định dạng, có dữ liệu không hợp lệ hoặc không đúng phiên bản. Chưa thay đổi dữ liệu.");

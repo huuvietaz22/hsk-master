@@ -8,6 +8,7 @@ import type { DialogueTurn } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { UnitSentence } from "./UnitSentence";
 import { AiPending, aiErrorMessage } from "./AiFeedback";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 import { VoiceRecorderButton } from "./VoiceRecorderButton";
 
 const messageLimit = 1500;
@@ -113,6 +114,7 @@ const Conversation = memo(function Conversation({ lines, exchanges, pending, err
 });
 
 export function OfficeRoleplay({ scenarioSlug, lines, active = true }: RoleplayProps) {
+  const accountFetch = useAccountFetch();
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState("");
@@ -132,7 +134,7 @@ export function OfficeRoleplay({ scenarioSlug, lines, active = true }: RoleplayP
       { role: "user", content: message }, { role: "assistant", content: reply.replyZh },
     ]);
     try {
-      const response = await fetch("/api/ai/roleplay", {
+      const response = await accountFetch("/api/ai/roleplay", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
         body: JSON.stringify({ scenarioSlug, history, message }),
       });

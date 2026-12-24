@@ -138,12 +138,25 @@ test("Auth.js Credentials: sai mật khẩu, tài khoản bị khóa, JWT và th
   setEnv(t, "AUTH_GOOGLE_ID", "");
   setEnv(t, "AUTH_GOOGLE_SECRET", "");
   let cookie = "";
-  t.mock.method(nextHeaders, "headers", async () => new Headers({ cookie, host: "localhost:3000", "x-forwarded-proto": "http" }));
+  let expectedOwner = "";
+  t.mock.method(nextHeaders, "headers", async () => new Headers({
+    cookie, host: "localhost:3000", "x-forwarded-proto": "http",
+    ...(expectedOwner && { "X-Expected-User": expectedOwner }),
+  }));
   const { handlers } = await import("../auth");
   const { requireUser, requireAdmin, optionalUserId } = await import("../lib/auth-guard");
   assert.equal((await requireUser()).status, 401);
   assert.equal((await requireAdmin()).status, 401);
   assert.equal(await optionalUserId(), null);
+  const personalReads = [
+    (await import("../app/api/settings/route")).GET,
+    (await import("../app/api/hsk/overview/route")).GET,
+    (await import("../app/api/profile/route")).GET,
+    (await import("../app/api/user/quota/route")).GET,
+    (await import("../app/api/backup/export/route")).GET,
+    (await import("../app/api/srs/due/route")).GET,
+  ];
+  for (const read of personalReads) assert.equal((await read()).status, 401);
   const account = {
     id: "learner", name: "Học viên", email: "learner@example.test", image: null,
     passwordHash: await hash(profile.password, 4), role: "ADMIN", status: "ACTIVE",
@@ -188,6 +201,9 @@ test("Auth.js Credentials: sai mật khẩu, tài khoản bị khóa, JWT và th
   const updateSettings = (body: unknown) => changeSettings(new Request(`${origin}/api/settings`, { method: "PATCH", body: JSON.stringify(body) }));
   const writes: unknown[] = [];
   stub(t, prisma.userSettings, "upsert", (input: unknown) => writes.push(input));
+  expectedOwner = "previous-account";
+  assert.equal((await updateSettings({ theme: "dark" })).status, 403);
+  expectedOwner = account.id;
   assert.equal((await updateSettings({ userId: "other", theme: "dark" })).status, 400);
   assert.equal((await updateSettings({ theme: "dark" })).status, 200);
   assert.deepEqual(writes, [{ where: { userId: account.id }, create: { userId: account.id, theme: "dark" }, update: { theme: "dark" } }]);
@@ -206,11 +222,86 @@ test("Auth.js Credentials: sai mật khẩu, tài khoản bị khóa, JWT và th
   assert.equal((await requireUser()).status, 403);
   assert.equal(await optionalUserId(), null);
   assert.equal((await updateSettings({ theme: "light" })).status, 403);
+  for (const read of personalReads) assert.equal((await read()).status, 403);
   exists = false;
   assert.equal(await session(), null);
   assert.equal((await requireUser()).status, 401);
   assert.equal((await updateSettings({ theme: "light" })).status, 401);
   assert.equal(writes.length, 1);
+});
+
+async function useLearnerSession(t: TestContext) {
+  setEnv(t, "AUTH_SECRET", testSecret);
+  setEnv(t, "AUTH_TRUST_HOST", "true");
+  const { encode } = await import("next-auth/jwt");
+  const salt = "authjs.session-token";
+  const session = await encode({ salt, secret: testSecret, token: { sub: "u1", role: "USER", status: "ACTIVE" } });
+  t.mock.method(nextHeaders, "headers", async () => new Headers({ cookie: `${salt}=${session}`, host: "localhost:3000", "x-forwarded-proto": "http" }));
+}
+
+test("Thẻ và ghi chú ngoài tài khoản trả 404, không cập nhật lịch ôn hoặc ghi chú", async (t) => {
+  await useLearnerSession(t);
+  stub(t, prisma.user, "findUnique", () => ({ id: "u1", status: "ACTIVE", role: "USER" }));
+  const { PATCH, DELETE } = await import("../app/api/mistakes/[id]/route");
+  const { POST } = await import("../app/api/srs/review/route");
+  const whereSeen: unknown[] = [];
+  const absent = ({ where }: { where: unknown }) => {
+    whereSeen.push(where);
+    throw new Prisma.PrismaClientKnownRequestError("not found", { code: "P2025", clientVersion: Prisma.prismaVersion.client });
+  };
+  stub(t, prisma.mistakeNote, "update", absent);
+  stub(t, prisma.mistakeNote, "delete", absent);
+  const context = { params: Promise.resolve({ id: "42" }) };
+  const url = `${origin}/api/mistakes/42?userId=u2`;
+  assert.equal((await PATCH(new Request(url, { method: "PATCH", body: JSON.stringify({ resolved: true }) }), context)).status, 404);
+  assert.equal((await DELETE(new Request(url, { method: "DELETE" }), context)).status, 404);
+  const tx = {
+    $queryRaw: () => [{ id: "u1" }],
+    srsCard: { findUnique({ where }: { where: unknown }) { whereSeen.push(where); return null; } },
+  };
+  stub(t, prisma, "$transaction", (work: (client: typeof tx) => Promise<unknown>) => work(tx));
+  const response = await POST(new Request(`${origin}/api/srs/review`, { method: "POST", body: JSON.stringify({ cardId: 42, rating: 3 }) }));
+  assert.equal(response.status, 404);
+  assert.deepEqual(whereSeen, Array(3).fill({ id: 42, userId: "u1" }));
+});
+
+test("Hồ sơ chỉ sửa tên của chủ phiên; đặt mật khẩu Google và xác minh mật khẩu cũ", async (t) => {
+  await useLearnerSession(t);
+  const { GET, PATCH } = await import("../app/api/profile/route");
+  const { POST } = await import("../app/api/profile/change-password/route");
+  const account = { name: "Học viên", email: "one@example.test", role: "USER", status: "ACTIVE",
+    accounts: [{ provider: "google" }], passwordHash: null as string | null };
+  stub(t, prisma.user, "findUnique", ({ where }: { where: { id: string } }) => where.id === "u1" ? { ...account } : null);
+  type Update = { where: { id: string; status: string; passwordHash?: string | null }; data: { name?: string; passwordHash?: string } };
+  stub(t, prisma.user, "updateMany", ({ where, data }: Update) => {
+    assert.equal(where.id, "u1");
+    assert.equal(where.status, "ACTIVE");
+    if (data.passwordHash) assert.equal(where.passwordHash, account.passwordHash);
+    Object.assign(account, data);
+    return { count: 1 };
+  });
+  const request = (body: unknown, method = "POST") => new Request(`${origin}/api/profile`, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  assert.equal((await (await GET()).json()).hasPassword, false);
+  for (const data of [{ name: " X " }, { name: "a".repeat(61) }, { name: "Test", role: "ADMIN" }, { name: "Test", userId: "u2" }]) {
+    assert.equal((await PATCH(request(data, "PATCH"))).status, 400);
+  }
+  assert.equal((await PATCH(request({ name: " Minh " }, "PATCH"))).status, 200);
+  assert.equal(account.name, "Minh");
+  const first = "password-fixture-1";
+  const next = "password-fixture-2";
+  assert.equal((await POST(request({ newPassword: "short" }))).status, 400);
+  assert.equal((await POST(request({ newPassword: first }))).status, 200);
+  assert.ok(account.passwordHash);
+  assert.equal(getRounds(account.passwordHash), 12);
+  assert.ok(await compare(first, account.passwordHash));
+  assert.equal((await POST(request({ newPassword: next }))).status, 400);
+  assert.equal((await POST(request({ currentPassword: "incorrect", newPassword: next }))).status, 400);
+  assert.equal((await POST(request({ currentPassword: first, newPassword: next }))).status, 200);
+  assert.ok(await compare(next, account.passwordHash));
+  const profile = await (await GET()).json();
+  assert.deepEqual(profile, { name: "Minh", email: account.email, role: "USER", hasPassword: true, googleLinked: true });
 });
 
 test("Khách xem HSK không truy vấn tiến độ; hai người dùng có thẻ và mục tiêu riêng", async (t) => {

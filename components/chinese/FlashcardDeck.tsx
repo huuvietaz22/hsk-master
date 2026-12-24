@@ -73,7 +73,7 @@ function Flashcard({ word, active, userId, onNext, onLoginRequired }: CardProps)
     try { clock = JSON.parse(sessionStorage.getItem(clockKey) ?? "null") ?? undefined; } catch { /* Không có bộ nhớ phiên. */ }
     try {
       const response = await fetch("/api/srs/review", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "X-Expected-User": userId ?? "" },
         body: JSON.stringify({
           ...(word.srsCard ? { cardId: word.srsCard.id } : { vocabId: word.id }),
           expectedReps: word.srsCard?.reps ?? 0, rating, elapsedMs, clock,

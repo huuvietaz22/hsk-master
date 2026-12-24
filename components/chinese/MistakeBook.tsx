@@ -7,6 +7,7 @@ import { CircleCheck, NotebookPen, RotateCcw, Search, Trash2 } from "lucide-reac
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { JsonFields } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useAccountFetch } from "@/lib/use-account-fetch";
 
 export interface MistakeView {
   id: number;
@@ -25,6 +26,7 @@ function normalize(value: string) {
 
 function Note({ note }: { note: MistakeView }) {
   const router = useRouter();
+  const accountFetch = useAccountFetch();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +37,7 @@ function Note({ note }: { note: MistakeView }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/mistakes/${note.id}`, remove ? { method: "DELETE" } : {
+      const response = await accountFetch(`/api/mistakes/${note.id}`, remove ? { method: "DELETE" } : {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resolved: !note.resolved }),
       });
       if (!response.ok) { setError((await response.json()).error); return; }
