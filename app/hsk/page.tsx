@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { ArrowRight, BookOpen, BookOpenCheck, CheckCircle2, Layers, LibraryBig } from "lucide-react";
+import { optionalUserId } from "@/lib/auth-guard";
 import { getHskOverview } from "@/lib/hsk";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Lộ trình HSK" };
 
 export default async function HskPage({ searchParams }: PageProps<"/hsk">) {
-  await connection();
   const { level, unit } = await searchParams;
   if (typeof unit === "string" && unit) redirect(`/hsk/${encodeURIComponent(unit)}`);
-  const { levels, targetHskLevel, dueCount } = await getHskOverview();
+  const userId = await optionalUserId();
+  const { levels, targetHskLevel, dueCount } = await getHskOverview(userId);
   const selected = levels.find((item) => item.level === Number(level)) ?? levels[targetHskLevel - 1] ?? levels[0];
   return (
     <div className="space-y-8">

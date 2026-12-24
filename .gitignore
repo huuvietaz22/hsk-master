@@ -49,6 +49,7 @@ public/audio/cache/*
 
 data/raw/
 data/generated/
+scripts/**/__pycache__/
 public/audio/vocab/
 public/audio/reading/
 public/audio/exam/

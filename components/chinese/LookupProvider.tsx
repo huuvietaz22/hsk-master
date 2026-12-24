@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { LookupDrawer } from "@/components/chinese/LookupDrawer";
+import { useStudyUserId } from "@/components/chinese/StudyAccess";
 import { Sheet } from "@/components/ui/sheet";
 
 interface LookupActions {
@@ -19,26 +20,30 @@ export function useLookup() {
 }
 
 export function LookupProvider({ children }: { children: ReactNode }) {
-  const [hanzi, setHanzi] = useState("");
+  const userId = useStudyUserId() ?? null;
+  const [entry, setEntry] = useState<{ hanzi: string; userId: string | null } | null>(null);
   const [open, setOpen] = useState(false);
   const actions = useMemo<LookupActions>(() => ({
     openLookup(text) {
       if (!/\p{Script=Han}/u.test(text)) return;
-      setHanzi(text.trim());
+      setEntry({ hanzi: text.trim(), userId });
       setOpen(true);
     },
     // Giữ nguyên nội dung đến khi hiệu ứng đóng của Sheet kết thúc.
     closeLookup() {
       setOpen(false);
     },
-  }), []);
+  }), [userId]);
+
+  // Hủy cả yêu cầu tra từ đang chờ lẫn trạng thái lưu thẻ khi đổi tài khoản.
+  if (entry && entry.userId !== userId) setEntry(null);
 
   return (
     <LookupContext.Provider value={actions}>
       {children}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <LookupDrawer hanzi={hanzi} />
-      </Sheet>
+      {entry && <Sheet open={open} onOpenChange={setOpen}>
+        <LookupDrawer hanzi={entry.hanzi} onLogin={actions.closeLookup} />
+      </Sheet>}
     </LookupContext.Provider>
   );
 }

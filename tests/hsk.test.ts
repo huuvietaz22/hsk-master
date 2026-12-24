@@ -8,13 +8,13 @@ import { initialCard, isMastered, scheduleReview, studyTime, studyWord } from ".
 import { unit1 } from "../prisma/seed-data/unit-1";
 import { unit2 } from "../prisma/seed-data/unit-2";
 
-// Chỉ kiểm tra dữ liệu trong bộ nhớ, không tải PrismaClient hoặc kết nối SQLite.
+// Chỉ kiểm tra dữ liệu trong bộ nhớ, không tải PrismaClient hoặc kết nối cơ sở dữ liệu.
 const { examples, ...entry } = unit1.vocabulary[0];
 const word = { ...entry, id: 1, audioUrl: null, examplesJson: JSON.stringify(examples) };
 const start = new Date("2026-10-11T02:00:00Z");
 
 test("Lịch xem trước trùng lịch đã chấm sau khi khôi phục từng trạng thái FSRS", async () => {
-  let stored: SrsCard = { id: 1, lastReview: null, ...await initialCard(1, word.hanzi, start) };
+  let stored: SrsCard = { id: 1, userId: "test-user", lastReview: null, ...await initialCard(1, word.hanzi, start) };
   const fresh = await studyWord({ ...word, srsCard: null }, start);
   assert.equal(fresh.mastered, false);
   assert.equal(fresh.intervals.length, 4);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { ExamCard } from "@/components/chinese/ExamCard";
+import { requirePageUser } from "@/lib/auth-guard";
 import { getExams } from "@/lib/exam-data";
 import { levelSchema } from "@/lib/exam";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,8 @@ export const metadata = { title: "Phòng thi" };
 
 export default async function ExamPage({ searchParams }: PageProps<"/exam">) {
   const level = levelSchema.safeParse((await searchParams).level).data;
-  const exams = await getExams(level);
+  const user = await requirePageUser(level ? `/exam?level=${level}` : "/exam");
+  const exams = await getExams(user.id, level);
   return (
     <div className="space-y-6">
       <header>

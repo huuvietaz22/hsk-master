@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 
-// Next.js nạp lại các module khi phát triển; dùng lại kết nối SQLite hiện có.
+// Dùng lại nhóm kết nối PostgreSQL khi Next.js nạp lại module trong môi trường phát triển.
 const globalForPrisma = globalThis as typeof globalThis & { prisma?: PrismaClient };
 
 export const prisma = globalForPrisma.prisma ?? new PrismaClient();

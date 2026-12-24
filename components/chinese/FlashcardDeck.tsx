@@ -11,6 +11,7 @@ import { playChineseAudio } from "@/lib/audio";
 import { blocksStudyShortcut, dialogIsOpen } from "@/lib/shortcuts";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { pinyinSyllables, SentencePinyin } from "./Pinyin";
+import { StudyLoginLink, useStudyUserId } from "./StudyAccess";
 
 const grades = [
   { grade: 1, label: "Quên", accent: "text-destructive" },
@@ -29,10 +30,12 @@ function interval(seconds: number) {
 interface CardProps {
   word: HskWord;
   active: boolean;
-  onReviewed: (result: ReviewResult) => void;
+  userId: string | null | undefined;
+  onNext: () => void;
+  onLoginRequired: () => void;
 }
 
-function Flashcard({ word, active, onReviewed }: CardProps) {
+function Flashcard({ word, active, userId, onNext, onLoginRequired }: CardProps) {
   const { settings } = useTheme();
   const [back, setBack] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,7 +47,7 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
   const since = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !userId) return;
     function mark() {
       if (since.current !== null) spent.current += performance.now() - since.current;
       since.current = document.hidden ? null : performance.now();
@@ -56,17 +59,18 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
       if (since.current !== null) spent.current += performance.now() - since.current;
       since.current = null;
     };
-  }, [active]);
+  }, [active, userId]);
 
   async function review(rating: Grade) {
-    if (!active || busy.current || !back || stale) return;
+    if (!userId || !active || busy.current || !back || stale) return;
     busy.current = true;
     setSaving(true);
     setError("");
     const total = spent.current + (since.current === null ? 0 : performance.now() - since.current);
     const elapsedMs = Math.max(1, Math.min(600_000, Math.round(total)));
+    const clockKey = `srs-clock:${userId}`;
     let clock: StudyClock | undefined;
-    try { clock = JSON.parse(sessionStorage.getItem("srs-clock") ?? "null") ?? undefined; } catch { /* Không có bộ nhớ phiên. */ }
+    try { clock = JSON.parse(sessionStorage.getItem(clockKey) ?? "null") ?? undefined; } catch { /* Không có bộ nhớ phiên. */ }
     try {
       const response = await fetch("/api/srs/review", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -75,6 +79,10 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
           expectedReps: word.srsCard?.reps ?? 0, rating, elapsedMs, clock,
         }),
       });
+      if (response.status === 401 || response.status === 403) {
+        onLoginRequired();
+        return;
+      }
       if (!response.ok) {
         const body = await response.json();
         setStale(response.status === 409);
@@ -82,8 +90,8 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
         return;
       }
       const result: ReviewResult = await response.json();
-      try { sessionStorage.setItem("srs-clock", JSON.stringify(result.clock)); } catch { /* Vẫn cho phép ôn tập. */ }
-      onReviewed(result);
+      try { sessionStorage.setItem(clockKey, JSON.stringify(result.clock)); } catch { /* Vẫn cho phép ôn tập. */ }
+      onNext();
     } catch {
       setError("Không kết nối được. Hãy kiểm tra mạng rồi chấm lại thẻ này.");
     } finally {
@@ -105,7 +113,7 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
         if (target instanceof Element && target.closest('button:not([role="tab"][aria-selected="true"]), a, summary, [role="button"]')) return;
         event.preventDefault();
         button.click();
-      } else if (back) {
+      } else if (back && userId) {
         const choice = grades.find((g) => String(g.grade) === event.key);
         if (choice) {
           event.preventDefault();
@@ -158,7 +166,7 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
             if (!ok) setError("Không phát được âm thanh. Hãy thử lại.");
           }}><Volume2 size={18} /></button>
       </div>
-      {back && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Mức độ ghi nhớ" role="group">
+      {back && userId && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Mức độ ghi nhớ" role="group">
         {grades.map(({ grade, label, accent }) => {
           const preview = word.intervals.find((item) => item.grade === grade);
           return (
@@ -173,8 +181,12 @@ function Flashcard({ word, active, onReviewed }: CardProps) {
         })}
       </div>}
       {error && <p role="alert" className="text-center text-sm text-destructive">{error} {stale && <button className="study-link" onClick={() => window.location.reload()}>Tải lại</button>}</p>}
+      {back && !userId && <button type="button" className="action w-full" onClick={onNext}>Thẻ tiếp theo</button>}
+      {userId === null && <p className="text-center text-muted-foreground">
+        <StudyLoginLink>Đăng nhập</StudyLoginLink> để chấm thẻ và lưu lịch ôn SRS.
+      </p>}
       <p className="hidden text-center text-xs text-muted-foreground sm:block" role="status">
-        {saving ? "Đang lưu…" : "Space để lật thẻ · Phím 1–4 để chấm sau khi xem đáp án"}
+        {saving ? "Đang lưu…" : userId ? "Space để lật thẻ · Phím 1–4 để chấm sau khi xem đáp án" : "Space để lật thẻ"}
       </p>
     </div>
   );
@@ -187,13 +199,32 @@ interface DeckProps {
   onFinish?: () => void;
 }
 
-export function FlashcardDeck({ words, scope, active = true, onFinish }: DeckProps) {
+export function FlashcardDeck(props: DeckProps) {
+  const accountId = useStudyUserId();
+  return <Deck key={accountId ?? "guest"} {...props} accountId={accountId} />;
+}
+
+function Deck({ words, scope, active = true, onFinish, accountId }: DeckProps & { accountId: string | null | undefined }) {
   const { refreshStreak } = useTheme();
   const router = useRouter();
-  const [queue] = useState(() => words.filter((word) => !word.srsCard || word.isDue));
+  const [loginRequired, setLoginRequired] = useState(false);
+  const userId = loginRequired ? null : accountId;
+  const [queue] = useState(() => userId ? words.filter((word) => !word.srsCard || word.isDue) : words);
   const [index, setIndex] = useState(0);
   const current = queue[index];
 
+  if (!userId && scope === "due") return (
+    <p className="text-center text-sm" role="status">
+      {userId === undefined ? "Đang tải thẻ…" : <StudyLoginLink>Đăng nhập để ôn thẻ đến hạn</StudyLoginLink>}
+    </p>
+  );
+  if (!current && !userId) return (
+    <div className="panel mx-auto max-w-2xl space-y-3 p-6 text-center">
+      <p>{index ? `Bạn đã xem hết ${index} thẻ trong bài.` : "Bài học này chưa có thẻ."}</p>
+      {index > 0 && <button type="button" className="action" onClick={() => setIndex(0)}>Xem lại</button>}
+      <p><StudyLoginLink>Đăng nhập để lưu lịch ôn SRS</StudyLoginLink></p>
+    </div>
+  );
   if (!current) {
     return (
       <div className="panel mx-auto flex max-w-2xl flex-col items-center gap-3 px-6 py-12 text-center">
@@ -207,12 +238,13 @@ export function FlashcardDeck({ words, scope, active = true, onFinish }: DeckPro
   return (
     <section aria-label="Thẻ ôn tập" className="mx-auto max-w-2xl space-y-3 text-sm">
       <div className="flex items-center justify-between gap-2 text-[13px] text-muted-foreground" aria-live="polite">
-        <span>{current.srsCard?.reps ? "Ôn lại" : "Từ mới"} · HSK {current.hsk2Level ?? current.hsk3Level ?? "–"}</span>
+        <span>{!userId ? "Xem thẻ" : current.srsCard?.reps ? "Ôn lại" : "Từ mới"} · HSK {current.hsk2Level ?? current.hsk3Level ?? "–"}</span>
         <span className="font-mono tabular-nums">{index + 1} / {queue.length}</span>
       </div>
-      <Flashcard key={current.id} word={current} active={active} onReviewed={() => {
-        if (!index) refreshStreak();
+      <Flashcard key={current.id} word={current} active={active} userId={userId} onLoginRequired={() => setLoginRequired(true)} onNext={() => {
         setIndex(index + 1);
+        if (!userId) return;
+        if (!index) refreshStreak();
         router.refresh();
         if (index + 1 === queue.length) onFinish?.();
       }} />

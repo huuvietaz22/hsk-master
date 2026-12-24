@@ -1,4 +1,7 @@
-import { BookOpen, BriefcaseBusiness, ClipboardList, LayoutGrid, BookOpenText } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, ClipboardList, LayoutGrid, BookOpenText, ShieldCheck, UserRound } from "lucide-react";
+
+export const profileLink = { href: "/profile", label: "Hồ sơ cá nhân", icon: UserRound };
+export const adminLink = { href: "/admin", label: "Quản trị", icon: ShieldCheck };
 
 export const navigation = [
   { href: "/", label: "Tổng quan", short: "Tổng quan", icon: LayoutGrid },

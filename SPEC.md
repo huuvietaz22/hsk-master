@@ -1,7 +1,7 @@
-# SPEC: HSK Master — Personal Chinese Learning Platform (HSK 1–6 & Office Chinese)
+# SPEC: HSK Master — Multi-User Chinese Learning Platform (HSK 1–6 & Office Chinese)
 
 ## 1. Product Goal & Scope
-Xây dựng nền tảng web cá nhân chạy cục bộ (Local-First Hybrid) phục vụ tự học tiếng Trung toàn diện 4 kỹ năng (**Nghe – Nói – Đọc – Viết**) gồm:
+Xây dựng nền tảng web đa người dùng với nội dung học chung, tiến độ riêng theo tài khoản, phục vụ tự học tiếng Trung toàn diện 4 kỹ năng (**Nghe – Nói – Đọc – Viết**) gồm:
 - Lộ trình chuẩn **HSK 1 đến HSK 6** (gắn nhãn song song cả **HSK 2.0** và **HSK 3.0**).
 - Hệ thống **Phòng thi thử HSK** chấm tự động Nghe/Đọc và dùng AI chấm Viết + giải thích lỗi sai.
 - Phân hệ **Tiếng Trung Văn Phòng (Business Chinese / BCT)** tập trung hội thoại thực tế, nhập vai (AI Roleplay) và chuẩn hóa văn phong công sở.
@@ -10,19 +10,32 @@ Xây dựng nền tảng web cá nhân chạy cục bộ (Local-First Hybrid) ph
 ## 2. Tech Stack & Environment
 - **Framework:** Next.js (App Router), TypeScript (strict), Tailwind CSS.
 - **UI Primitives & Motion:** `shadcn/ui`, `lucide-react`, `framer-motion`.
-- **Database:** SQLite + Prisma ORM (`prisma/dev.db`).
+- **Database:** PostgreSQL + Prisma 6 (`prisma-client-js`).
+- **Authentication:** Auth.js v5, phiên JWT; email/mật khẩu với bcryptjs, Google OAuth tùy chọn. Middleware Edge chỉ kiểm tra nhanh JWT; phía máy chủ kiểm tra lại vai trò và trạng thái tài khoản trước khi cấp quyền.
 - **Learning Engines:** `ts-fsrs` (Spaced Repetition), `hanzi-writer` (stroke order animation & quiz), `zod` (runtime schema validation).
 - **AI Gateway:** `openai` Node SDK kết nối tới proxy cục bộ `9router`.
 - **Data & Audio Pipeline:** Python scripts trong `/scripts` sử dụng `openai`, `pydantic`, `jieba`, `edge-tts`.
 
 ### Environment Variables (`.env`)
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://USER:PASSWORD@POOL_HOST:6543/DB?pgbouncer=true&connection_limit=1"
+DIRECT_URL="postgresql://USER:PASSWORD@DIRECT_HOST:5432/DB"
+AUTH_SECRET=""
+AUTH_GOOGLE_ID=""
+AUTH_GOOGLE_SECRET=""
+ADMIN_EMAIL=""
+ADMIN_PASSWORD=""
 AI_BASE_URL="http://localhost:20128/v1"
 AI_API_KEY="sk-local-9router"
 AI_MODEL="gpt-6.3-astra"
 AI_TIMEOUT_MS="45000"
 ```
+
+Dùng URL thực do nhà cung cấp PostgreSQL cấp (mã hóa URL phần mật khẩu, không giữ dấu ngoặc mẫu). Cả hai URL phải trỏ tới cùng database/schema; `DIRECT_URL` dành cho migration, không dùng transaction pooler. Đặt `AUTH_SECRET` ngẫu nhiên, ổn định và chỉ có ở máy chủ. Nếu dùng Google, đặt cả hai biến và cấu hình callback `/api/auth/callback/google`. Máy chủ Vercel không truy cập được `localhost` trên máy cá nhân; cấu hình `AI_BASE_URL` phù hợp nếu sử dụng AI.
+
+**Khởi tạo:** Với database phát triển mới, chạy `npx prisma migrate dev --name init_postgres_multiuser` và `npx prisma generate`. Trên database triển khai, dùng `npx prisma migrate deploy` để áp dụng migration đã kiểm tra, không dùng `migrate dev` và không reset database. Chạy riêng `npx prisma db seed` với email quản trị và mật khẩu từ 8 ký tự, tối đa 72 byte. Seed gán quyền Admin và cập nhật mật khẩu cho email đó, không chạy tự động trong build. Không đưa biến mật khẩu Admin vào môi trường chạy ứng dụng nếu không cần seed.
+
+**Truy cập:** Khách có thể xem `/`, `/hsk` và các bài học, `/toolbox`, `/login`, `/register`. Cần tài khoản đang hoạt động để lưu tiến độ, sao lưu, dùng AI, vào `/hsk/review`, `/exam`, `/office` và `/profile`. Chỉ Admin vào `/admin`. Khi chuyển từ SQLite, xuất bản sao v1 trước, nạp nội dung tương ứng vào PostgreSQL, rồi đăng nhập đúng tài khoản đích để khôi phục; migration không tự nhập dữ liệu cũ.
 
 ## 3. Core Learning & Technical Mechanics
 
@@ -70,12 +83,14 @@ Tách biệt rõ ràng giữa **Content Tables** (dữ liệu học, có thể c
 - `MockExam`: `id`, `slug` (`@unique`), `hskLevel` (`Int`), `title`, `durationMinutes` (`Int`), `sectionsJson` (cấu trúc Listening / Reading / Writing gồm câu hỏi, audioUrl, đáp án, `explanationVi`).
 - `OfficeScenario`: `id`, `slug` (`@unique`), `category` (`WeChat | Email | Meeting | Boss | Colleague | Negotiation`), `title`, `level` (`Int`), `dialogueJson` (array `{ speaker, voice, zh, py, vi, audioUrl?, words }`), `keyPhrasesJson`, `roleplaySystemPrompt`.
 
-### User Progress Tables (Protected)
-- `SrsCard`: `id`, `vocabId` (`@unique`, FK -> `Vocabulary`), `vocabHanzi` (`@unique`, dùng để khôi phục backup an toàn), `due` (`DateTime`), `stability` (`Float`), `difficulty` (`Float`), `elapsedDays` (`Int`), `scheduledDays` (`Int`), `reps` (`Int`), `lapses` (`Int`), `state` (`Int`), `lastReview` (`DateTime?`).
+### Tài khoản và tiến độ cá nhân (Protected)
+- Auth.js sử dụng `User`, `Account`, `Session`, `VerificationToken`. `User` có `passwordHash` tùy chọn, `role` (`USER`/`ADMIN`), `status` (`ACTIVE`/`BANNED`), hạn mức AI mặc định 15/ngày và các trường theo dõi sử dụng.
+- Cả 5 bảng bên dưới có `userId` bắt buộc, FK tới `User` với `onDelete: Cascade`. Chỉ lấy `userId` từ phiên phía máy chủ; tệp sao lưu không chứa ID tài khoản hay ID nội bộ. `ExamAttempt` có chỉ mục `(userId, createdAt)`.
+- `SrsCard`: `id`, `vocabId` (FK -> `Vocabulary`), `vocabHanzi` (duy nhất theo tài khoản như `vocabId`; chỉ mục `(userId, due)`), `due` (`DateTime`), `stability` (`Float`), `difficulty` (`Float`), `elapsedDays` (`Int`), `scheduledDays` (`Int`), `reps` (`Int`), `lapses` (`Int`), `state` (`Int`), `lastReview` (`DateTime?`).
 - `ExamAttempt`: `id`, `examId` (FK -> `MockExam`), `examSlug`, `mode` (`full | listening | reading | writing`), `scoreTotal` (`Float`), `scoreBreakdownJson`, `userAnswersJson`, `aiFeedbackJson`, `createdAt`.
-- `MistakeNote`: `id`, `sourceType` (`vocab | exam | office`), `refKey`, `contentJson`, `noteVi`, `resolved` (`Boolean`, default `false`), `createdAt`.
-- `StudyLog`: `id`, `dateKey` (`String @unique`, định dạng `"YYYY-MM-DD"`), `minutesStudied` (`Int`), `cardsReviewed` (`Int`), `unitsCompleted` (`Int`).
-- `UserSettings`: `id` (`Int @default(1)`), `dailyGoalMinutes` (`Int @default(20)`), `targetHskLevel` (`Int @default(1)`), `showPinyin` (`Boolean @default(true)`), `showToneColors` (`Boolean @default(true)`), `showTranslation` (`Boolean @default(true)`), `theme` (`String @default("light")`).
+- `MistakeNote`: `id`, `sourceType` (`vocab | exam | office`), `refKey` (duy nhất theo tài khoản), `contentJson`, `noteVi`, `resolved` (`Boolean`, default `false`), `createdAt`.
+- `StudyLog`: `id`, `dateKey` (duy nhất theo tài khoản, định dạng `"YYYY-MM-DD"`), `minutesStudied` (`Int`), `cardsReviewed` (`Int`), `unitsCompleted` (`Int`).
+- `UserSettings`: `id` (`String @default(cuid())`), `userId` (`@unique`), `dailyGoalMinutes` (`Int @default(20)`), `targetHskLevel` (`Int @default(1)`), `showPinyin` (`Boolean @default(true)`), `showToneColors` (`Boolean @default(true)`), `showTranslation` (`Boolean @default(true)`), `theme` (`String @default("light")`).
 
 ## 5. User Progress Protection (Backup & Safe Import)
 - **Export Backup (`GET /api/backup/export`):** Xuất 1 file JSON chứa toàn bộ `SrsCard` (map theo `vocabHanzi`), `ExamAttempt` (map theo `examSlug`), `MistakeNote`, `StudyLog`, `UserSettings` kèm timestamp và `schemaVersion`.

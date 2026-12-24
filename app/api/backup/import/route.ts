@@ -1,9 +1,11 @@
-import { BackupConflict, restoreProgress } from "@/lib/backup";
-import { backupSchema } from "@/lib/backup-schema";
+import { requireUser } from "@/lib/auth-guard";
+import { BackupConflict, InvalidBackup, restoreProgress } from "@/lib/backup";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
-  // Biểu mẫu multipart có thể gửi từ một trang khác đến máy chủ cục bộ.
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+  // Biểu mẫu multipart có thể được gửi từ một trang khác.
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
   // Next.js có thể chuẩn hóa 127.0.0.1 thành localhost trong request.url.
@@ -26,14 +28,11 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Không đọc được tệp JSON. Chưa thay đổi dữ liệu." }, { status: 400 });
   }
-  const parsed = backupSchema.safeParse(data);
-  if (!parsed.success) {
-    return Response.json({ error: "Bản sao lưu sai định dạng, có dữ liệu không hợp lệ hoặc không đúng phiên bản. Chưa thay đổi dữ liệu." }, { status: 400 });
-  }
   try {
-    const summary = await restoreProgress(prisma, parsed.data);
+    const summary = await restoreProgress(prisma, data, user.id);
     return Response.json({ restored: true, summary }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof InvalidBackup) return Response.json({ error: error.message }, { status: 400 });
     if (error instanceof BackupConflict) return Response.json({ error: error.message }, { status: 409 });
     return Response.json({ error: "Khôi phục không thành công. Mọi thay đổi đã được hoàn tác." }, { status: 500 });
   }

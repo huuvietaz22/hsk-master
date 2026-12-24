@@ -113,7 +113,7 @@ export const contentJsonSchema = z.strictObject({
   audioUrl: text.optional(),
 });
 
-/** Dữ liệu sau khi giải mã các cột chuỗi SQLite, không phải chuỗi JSON thô. */
+/** Dữ liệu sau khi giải mã các cột *Json, không phải chuỗi JSON thô. */
 export interface JsonFields {
   examplesJson: Example[];
   vocabHanziJson: string[];

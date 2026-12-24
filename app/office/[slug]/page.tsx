@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { requirePageUser } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { officeCategories } from "@/lib/office";
 import { dialogueJsonSchema, keyPhrasesJsonSchema } from "@/lib/types";
@@ -10,6 +11,7 @@ export const metadata = { title: "Hội thoại văn phòng" };
 
 export default async function ScenarioPage({ params }: PageProps<"/office/[slug]">) {
   const { slug } = await params;
+  await requirePageUser(`/office/${encodeURIComponent(slug)}`);
   const scenario = await prisma.officeScenario.findUnique({
     where: { slug }, select: { title: true, category: true, level: true, dialogueJson: true, keyPhrasesJson: true },
   });

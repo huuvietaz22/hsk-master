@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { requireUser } from "@/lib/auth-guard";
+import { retryConcurrentCreate } from "@/lib/hsk";
 import { gradePinyin } from "@/lib/pinyin";
 import { prisma } from "@/lib/prisma";
 import { contentJsonSchema, toneNumbersSchema } from "@/lib/types";
@@ -10,6 +12,8 @@ const input = z.strictObject({
 });
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const body = input.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Câu trả lời không hợp lệ." }, { status: 400 });
 
@@ -30,16 +34,17 @@ export async function POST(request: Request) {
         explanationVi: `${hanzi} đọc là ${word.pinyin} (${word.toneNumbers}).`,
         audioUrl: word.audioUrl || undefined,
       });
-      const note = {
-        sourceType: "vocab" as const, refKey: hanzi, contentJson: JSON.stringify(content), resolved: false,
-      };
-      // Gửi lại sau khi mất kết nối không tạo thêm bản sao của cùng một lỗi chưa sửa.
-      await prisma.$transaction(async (tx) => {
-        const existing = await tx.mistakeNote.findFirst({ where: note, select: { id: true } });
-        if (!existing) await tx.mistakeNote.create({
-          data: { ...note, noteVi: `Ôn lại cách gõ Pinyin của ${hanzi}: ${result.correctAnswer}.` },
-        });
-      });
+      const key = { userId: user.id, refKey: hanzi };
+      const contentJson = JSON.stringify(content);
+      await retryConcurrentCreate(() => prisma.mistakeNote.upsert({
+        where: { userId_refKey: key },
+        create: {
+          ...key, sourceType: "vocab", contentJson,
+          noteVi: `Ôn lại cách gõ Pinyin của ${hanzi}: ${result.correctAnswer}.`,
+        },
+        // Khi lỗi lặp lại, giữ nguyên ghi chú riêng của người học.
+        update: { contentJson, resolved: false },
+      }));
     }
     return Response.json(result);
   } catch {

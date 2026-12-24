@@ -1,8 +1,11 @@
 import { AiError, callAiJson } from "@/lib/ai";
+import { requireUser } from "@/lib/auth-guard";
 import { roleplayInput, roleplayOutput } from "@/lib/office";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const input = roleplayInput.safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json({ error: "Hãy kiểm tra tình huống, lịch sử và tin nhắn mới." }, { status: 400 });
   const { scenarioSlug, history, message } = input.data;

@@ -1,12 +1,13 @@
-import { connection } from "next/server";
+import { requireUser } from "@/lib/auth-guard";
 import { exportProgress } from "@/lib/backup";
 import { prisma } from "@/lib/prisma";
 import { dateKey } from "@/lib/study-log";
 
 export async function GET() {
-  await connection();
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   try {
-    const backup = await exportProgress(prisma);
+    const backup = await exportProgress(prisma, user.id);
     const day = dateKey(new Date(backup.timestamp));
     return Response.json(backup, { headers: {
       "Content-Disposition": `attachment; filename="hsk-master-backup-${day}.json"`,

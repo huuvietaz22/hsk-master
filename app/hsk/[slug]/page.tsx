@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { optionalUserId } from "@/lib/auth-guard";
 import { getHskUnit } from "@/lib/hsk";
 import { UnitTabs } from "@/components/chinese/UnitTabs";
 
@@ -8,7 +9,8 @@ export const metadata = { title: "Bài học HSK" };
 
 export default async function UnitPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const unit = await getHskUnit(slug);
+  const userId = await optionalUserId();
+  const unit = await getHskUnit(slug, userId);
   if (!unit) notFound();
   return (
     <>

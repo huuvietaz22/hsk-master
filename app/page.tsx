@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { optionalUserId } from "@/lib/auth-guard";
 import { CalendarDays, ChevronRight, Layers, NotebookPen, WandSparkles } from "lucide-react";
 import { InkLandscape } from "@/components/layout/InkLandscape";
 import { ContinueLesson } from "@/components/layout/ContinueLesson";
@@ -24,14 +24,15 @@ function DailyGoal({ minutes, goal }: { minutes: number; goal: number }) {
 }
 
 export default async function Home() {
-  await connection();
+  const userId = await optionalUserId();
   const now = new Date();
   const keys = lastThirtyDays(now).map(dateKey);
-  const [settings, logs, overview, unresolved] = await Promise.all([
-    prisma.userSettings.findUnique({ where: { id: 1 }, select: { dailyGoalMinutes: true } }),
-    prisma.studyLog.findMany({ where: { dateKey: { in: keys } }, omit: { id: true } }),
-    getHskOverview(),
-    prisma.mistakeNote.count({ where: { resolved: false } }),
+  const [logs, overview, unresolved] = await Promise.all([
+    userId ? prisma.studyLog.findMany({
+      where: { userId, dateKey: { in: keys } }, omit: { id: true, userId: true },
+    }) : [],
+    getHskOverview(userId),
+    userId ? prisma.mistakeNote.count({ where: { userId, resolved: false } }) : 0,
   ]);
   const byDay = new Map(logs.map((log) => [log.dateKey, log]));
   const days = keys.map((dateKey) => byDay.get(dateKey) ?? { dateKey, minutesStudied: 0, cardsReviewed: 0, unitsCompleted: 0 });
@@ -49,7 +50,11 @@ export default async function Home() {
           <InkLandscape />
           <div className="absolute inset-0 bg-linear-to-r from-[var(--landscape-paper)] via-[var(--landscape-paper)]/80 via-40% to-transparent to-75% sm:via-[var(--landscape-paper)]/55" />
           <ContinueLesson units={overview.levels.flatMap((level) => level.units)} target={overview.targetHskLevel} />
-          <div className="relative mt-6"><DailyGoal minutes={days[days.length - 1].minutesStudied} goal={settings?.dailyGoalMinutes ?? 20} /></div>
+          <div className="relative mt-6">
+            {userId ? <DailyGoal minutes={days[days.length - 1].minutesStudied} goal={overview.dailyGoalMinutes} /> : (
+              <p className="text-sm"><Link href="/login" className="study-link">Đăng nhập</Link> để lưu tiến độ học tập.</p>
+            )}
+          </div>
         </section>
         <section className="panel flex flex-col p-6 lg:col-span-4">
           <div className="flex items-center justify-between"><h2 className="section-title">Ôn tập SRS</h2><Layers size={21} className="text-brand" /></div>
@@ -58,7 +63,7 @@ export default async function Home() {
             <p className="text-[13px] leading-relaxed text-muted-foreground">{due ? "Mở từng thẻ để xem lại nghĩa và ví dụ." : "Tra từ và lưu vào SRS để ôn lại sau."}</p>
           </div>
           <Link href="/hsk/review" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium hover:bg-muted">
-            Ôn ngay <ChevronRight size={16} />
+            {userId ? "Ôn ngay" : "Đăng nhập để ôn tập"} <ChevronRight size={16} />
           </Link>
         </section>
         <section className="panel p-5 sm:p-6 lg:col-span-12">
@@ -85,7 +90,11 @@ export default async function Home() {
           <Link href="/toolbox?tab=mistakes" className="flex min-h-10 items-center gap-2 text-sm hover:text-brand"><NotebookPen size={17} /> Sổ lỗi sai
             <span className="ml-auto rounded-full bg-muted px-2 py-1 font-mono text-xs" title="Chưa khắc phục">{unresolved}</span></Link>
           <Link href="/office?tab=polish" className="flex min-h-10 items-center gap-2 text-sm hover:text-brand"><WandSparkles size={17} /> Office Polisher <ChevronRight className="ml-auto" size={16} /></Link>
-          <div className="mt-auto border-t pt-4"><BackupButton className="w-full" /></div>
+          <div className="mt-auto border-t pt-4">
+            {userId ? <BackupButton className="w-full" /> : (
+              <Link className="study-link text-sm" href="/register">Tạo tài khoản để sao lưu tiến độ</Link>
+            )}
+          </div>
         </section>
       </div>
     </div>

@@ -1,7 +1,10 @@
+import { requireUser } from "@/lib/auth-guard";
 import { modeSchema } from "@/lib/exam";
 import { getPaper } from "@/lib/exam-data";
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const { slug } = await params;
   const mode = modeSchema.safeParse(new URL(request.url).searchParams.get("mode") ?? "full");
   if (!mode.success) return Response.json({ error: "Chế độ không hợp lệ." }, { status: 400 });

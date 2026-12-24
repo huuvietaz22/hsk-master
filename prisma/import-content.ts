@@ -61,6 +61,15 @@ async function readItems<T extends { slug: string }>(folder: string, schema: z.Z
   return [...items.values()];
 }
 
+const defaultBatchSize = 10;
+
+async function runInBatches<T>(items: readonly T[], batchSize = defaultBatchSize, fn: (item: T) => Promise<unknown>) {
+  if (!Number.isInteger(batchSize) || batchSize < 1) throw new RangeError("Kích thước nhóm phải là số nguyên dương.");
+  for (let i = 0; i < items.length; i += batchSize) {
+    await Promise.all(items.slice(i, i + batchSize).map(fn));
+  }
+}
+
 async function main() {
   const words = new Map<string, z.infer<typeof vocabulary>>();
   for (const file of await files("vocab")) {
@@ -78,36 +87,41 @@ async function main() {
     return;
   }
 
-  // Toàn bộ tệp đã được kiểm tra. Xác minh liên kết trong cùng giao dịch với các upsert.
-  const db = new PrismaClient();
+  const prisma = new PrismaClient({ datasourceUrl: process.env.DIRECT_URL || process.env.DATABASE_URL });
   try {
-    await db.$transaction(async (tx) => {
-      const missing = new Set(units.flatMap((item) => item.vocabHanzi).filter((term) => !words.has(term)));
-      if (missing.size) {
-        const existing = await tx.vocabulary.findMany({ select: { hanzi: true } });
-        for (const word of existing) missing.delete(word.hanzi);
-        if (missing.size) throw new Error(`Thiếu ${missing.size} từ liên kết: ${[...missing].slice(0, 10).join(", ")}.`);
-      }
-      for (const { examples, ...word } of words.values()) {
-        const data = { ...word, examplesJson: JSON.stringify(examples) };
-        await tx.vocabulary.upsert({ where: { hanzi: word.hanzi }, create: data, update: data, select: { id: true } });
-      }
-      for (const { vocabHanzi, grammar, reading, ...row } of units) {
-        const data = { ...row, vocabHanziJson: JSON.stringify(vocabHanzi), grammarJson: JSON.stringify(grammar), readingJson: JSON.stringify(reading) };
-        await tx.unit.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
-      }
-      for (const { sections, ...row } of exams) {
-        const data = { ...row, sectionsJson: JSON.stringify(sections) };
-        await tx.mockExam.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
-      }
-      for (const { dialogue, keyPhrases, ...row } of scenarios) {
-        const data = { ...row, dialogueJson: JSON.stringify(dialogue), keyPhrasesJson: JSON.stringify(keyPhrases) };
-        await tx.officeScenario.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
-      }
-    }, { timeout: 180_000 });
-    console.log(`Đã nạp ${words.size} từ, ${units.length} bài học, ${exams.length} đề thi và ${scenarios.length} tình huống.`);
+    // Kiểm tra đủ liên kết trước lần ghi đầu tiên. Có thể chạy lại các upsert nếu bị gián đoạn.
+    const missing = new Set(units.flatMap((item) => item.vocabHanzi).filter((term) => !words.has(term)));
+    if (missing.size) {
+      const existing = await prisma.vocabulary.findMany({ select: { hanzi: true } });
+      for (const word of existing) missing.delete(word.hanzi);
+      if (missing.size) throw new Error(`Thiếu ${missing.size} từ liên kết: ${[...missing].slice(0, 10).join(", ")}.`);
+    }
+
+    await runInBatches([...words.values()], defaultBatchSize, ({ examples, ...word }) => {
+      const data = { ...word, examplesJson: JSON.stringify(examples) };
+      return prisma.vocabulary.upsert({ where: { hanzi: word.hanzi }, create: data, update: data, select: { id: true } });
+    });
+    console.log(`[1/4] Vocabulary: đã nạp ${words.size} từ.`);
+
+    await runInBatches(units, defaultBatchSize, ({ vocabHanzi, grammar, reading, ...row }) => {
+      const data = { ...row, vocabHanziJson: JSON.stringify(vocabHanzi), grammarJson: JSON.stringify(grammar), readingJson: JSON.stringify(reading) };
+      return prisma.unit.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
+    });
+    console.log(`[2/4] Unit: đã nạp ${units.length} bài học.`);
+
+    await runInBatches(exams, defaultBatchSize, ({ sections, ...row }) => {
+      const data = { ...row, sectionsJson: JSON.stringify(sections) };
+      return prisma.mockExam.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
+    });
+    console.log(`[3/4] MockExam: đã nạp ${exams.length} đề thi.`);
+
+    await runInBatches(scenarios, defaultBatchSize, ({ dialogue, keyPhrases, ...row }) => {
+      const data = { ...row, dialogueJson: JSON.stringify(dialogue), keyPhrasesJson: JSON.stringify(keyPhrases) };
+      return prisma.officeScenario.upsert({ where: { slug: row.slug }, create: data, update: data, select: { id: true } });
+    });
+    console.log(`[4/4] OfficeScenario: đã nạp ${scenarios.length} tình huống.`);
   } finally {
-    await db.$disconnect();
+    await prisma.$disconnect();
   }
 }
 

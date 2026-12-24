@@ -1,4 +1,5 @@
 import { AiError, callAiJson } from "@/lib/ai";
+import { requireUser } from "@/lib/auth-guard";
 import { writingGrade, writingRequest } from "@/lib/exam-ai";
 import { gradeReceipt } from "@/lib/exam-receipt";
 
@@ -7,6 +8,8 @@ const instructions = `Bạn là giám khảo viết tiếng Trung HSK cho ngư�
 Chỉ trả về một đối tượng JSON gồm score (số từ 0 tới 100), maxScore (100), corrections (mảng các đối tượng {original: đoạn sai trích nguyên văn, fixed: cách sửa bằng tiếng Trung, reasonVi: lý do bằng tiếng Việt}; mảng rỗng nếu không có lỗi), overallFeedbackVi (nhận xét và lời khuyên cụ thể bằng tiếng Việt), upgradedVersionZh (bản hoàn chỉnh bằng tiếng Trung giản thể bám sát ý người học), upgradedVersionVi (bản dịch tiếng Việt). Không có trường khác, không dùng Markdown.`;
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const body = writingRequest.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Hãy gửi cấp HSK 3–6, đề bài và nội dung bài viết." }, { status: 400 });
   const { hskLevel, prompt, userAnswer } = body.data;
@@ -16,7 +19,7 @@ export async function POST(request: Request) {
       { role: "user", content: JSON.stringify(body.data) },
     ], writingGrade);
     return Response.json(grade, { headers: {
-      "Cache-Control": "no-store", "X-Writing-Receipt": gradeReceipt(hskLevel, prompt, userAnswer, grade),
+      "Cache-Control": "no-store", "X-Writing-Receipt": gradeReceipt(user.id, hskLevel, prompt, userAnswer, grade),
     } });
   } catch (error) {
     if (error instanceof AiError) return error.toResponse();

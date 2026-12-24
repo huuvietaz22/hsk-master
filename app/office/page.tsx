@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, BriefcaseBusiness, Handshake, Mail, MessageCircle, MessagesSquare, Presentation, Users, WandSparkles } from "lucide-react";
 import { OfficePolisher } from "@/components/chinese/OfficePolisher";
+import { requirePageUser } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { officeCategories } from "@/lib/office";
 import { cn } from "@/lib/utils";
@@ -11,9 +12,15 @@ const icons = { WeChat: MessageCircle, Email: Mail, Meeting: Presentation, Boss:
 
 export default async function OfficePage({ searchParams }: PageProps<"/office">) {
   const { scenario, category, tab } = await searchParams;
-  if (typeof scenario === "string" && scenario) redirect(`/office/${encodeURIComponent(scenario)}`);
+  const slug = typeof scenario === "string" ? scenario : "";
   const polish = tab === "polish";
   const selected = typeof category === "string" && Object.hasOwn(officeCategories, category) ? category : "";
+  const query = new URLSearchParams();
+  if (slug) query.set("scenario", slug);
+  if (selected) query.set("category", selected);
+  if (polish) query.set("tab", "polish");
+  await requirePageUser(query.size ? `/office?${query}` : "/office");
+  if (slug) redirect(`/office/${encodeURIComponent(slug)}`);
   const items = polish ? [] : await prisma.officeScenario.findMany({
     orderBy: { id: "asc" }, select: { slug: true, title: true, level: true, category: true },
   });

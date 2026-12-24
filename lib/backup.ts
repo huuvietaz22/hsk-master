@@ -1,17 +1,44 @@
-import type { PrismaClient } from "@prisma/client";
+import { createHash } from "node:crypto";
+import type { MistakeNote, PrismaClient } from "@prisma/client";
 import { backupSchema, type ProgressBackup } from "./backup-schema";
 import { contentJsonSchema, userAnswersJsonSchema, type JsonFields } from "./types";
 
+export class InvalidBackup extends Error {}
 export class BackupConflict extends Error {}
 
-export async function exportProgress(db: PrismaClient): Promise<ProgressBackup> {
+const internalIds = { id: true, userId: true } as const;
+type BackupNote = ProgressBackup["mistakeNotes"][number];
+
+function noteKey({ sourceType, refKey, createdAt, contentJson }: BackupNote) {
+  // Một câu thi có một ghi chú; cùng một từ có thể bị gõ sai theo nhiều cách.
+  return JSON.stringify(sourceType === "exam" ? [sourceType, refKey] : [sourceType, refKey, Date.parse(createdAt), contentJson]);
+}
+
+// SQLite cho phép nhiều ghi chú cùng refKey. Chỉ thêm hậu tố trong CSDL,
+// không dùng nội dung ghi chú cá nhân hay trạng thái đã sửa làm khóa.
+function extraRef(note: BackupNote, index: number) {
+  const fingerprint = createHash("sha256").update(noteKey(note)).digest("hex");
+  return `${note.refKey}#v1:${index}:${fingerprint}`;
+}
+
+function portableNote(row: Omit<MistakeNote, "id" | "userId">): BackupNote {
+  const note = { ...row, createdAt: row.createdAt.toISOString(), contentJson: contentJsonSchema.parse(JSON.parse(row.contentJson)) };
+  const suffix = /#v1:(\d+):[a-f0-9]{64}$/.exec(row.refKey);
+  if (!suffix) return note;
+  const original = { ...note, refKey: row.refKey.slice(0, suffix.index) };
+  return extraRef(original, Number(suffix[1])) === row.refKey ? original : note;
+}
+
+export async function exportProgress(db: PrismaClient, userId: string): Promise<ProgressBackup> {
+  if (!userId) throw new Error("Chưa xác định được tài khoản cần sao lưu.");
+  const where = { userId };
   const [cards, attempts, notes, logs, settings] = await db.$transaction([
-    db.srsCard.findMany({ omit: { id: true, vocabId: true }, orderBy: { vocabHanzi: "asc" } }),
-    db.examAttempt.findMany({ omit: { id: true, examId: true }, orderBy: { id: "asc" } }),
-    db.mistakeNote.findMany({ omit: { id: true }, orderBy: { id: "asc" } }),
-    db.studyLog.findMany({ omit: { id: true }, orderBy: { dateKey: "asc" } }),
-    db.userSettings.findUnique({ where: { id: 1 } }),
-  ]);
+    db.srsCard.findMany({ where, omit: { ...internalIds, vocabId: true }, orderBy: { vocabHanzi: "asc" } }),
+    db.examAttempt.findMany({ where, omit: { ...internalIds, examId: true }, orderBy: { id: "asc" } }),
+    db.mistakeNote.findMany({ where, omit: internalIds, orderBy: { id: "asc" } }),
+    db.studyLog.findMany({ where, omit: internalIds, orderBy: { dateKey: "asc" } }),
+    db.userSettings.findUnique({ where, omit: internalIds }),
+  ], { isolationLevel: "RepeatableRead" });
   return backupSchema.parse({
     schemaVersion: 1, timestamp: new Date().toISOString(),
     srsCards: cards.map((c) => ({ ...c, due: c.due.toISOString(), lastReview: c.lastReview?.toISOString() ?? null })),
@@ -19,14 +46,26 @@ export async function exportProgress(db: PrismaClient): Promise<ProgressBackup> 
       ...a, createdAt: a.createdAt.toISOString(), scoreBreakdownJson: JSON.parse(a.scoreBreakdownJson),
       userAnswersJson: JSON.parse(a.userAnswersJson), aiFeedbackJson: JSON.parse(a.aiFeedbackJson),
     })),
-    mistakeNotes: notes.map((m) => ({ ...m, createdAt: m.createdAt.toISOString(), contentJson: JSON.parse(m.contentJson) })),
-    studyLogs: logs, userSettings: settings,
+    mistakeNotes: notes.map(portableNote),
+    studyLogs: logs, userSettings: settings ? { ...settings, id: 1 } : null,
   });
 }
 
 /** Dùng khóa tự nhiên của nội dung ở máy đích. Không bao giờ nhận ID nội bộ từ tệp. */
-export async function restoreProgress(db: PrismaClient, backup: ProgressBackup) {
+export async function restoreProgress(db: PrismaClient, input: unknown, userId: string) {
+  const parsed = backupSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new InvalidBackup("Bản sao lưu sai định dạng, có dữ liệu không hợp lệ hoặc không đúng phiên bản. Chưa thay đổi dữ liệu.");
+  }
+  const backup = parsed.data;
   return db.$transaction(async (tx) => {
+    // Khóa theo tài khoản trước khi đối chiếu lịch sử. Với READ COMMITTED, lần
+    // khôi phục đang chờ sẽ thấy dữ liệu mà giao dịch trước vừa ghi xong.
+    const [owner] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "User" WHERE "id" = ${userId} AND "status" = 'ACTIVE' FOR UPDATE
+    `;
+    if (!owner) throw new BackupConflict("Tài khoản không còn hoạt động. Chưa thay đổi dữ liệu.");
+
     const vocabulary = await tx.vocabulary.findMany({ select: { id: true, hanzi: true } });
     const exams = await tx.mockExam.findMany({ select: { id: true, slug: true } });
     const vocabIds = new Map(vocabulary.map((v) => [v.hanzi, v.id]));
@@ -37,7 +76,9 @@ export async function restoreProgress(db: PrismaClient, backup: ProgressBackup) 
       throw new BackupConflict(`Thiếu ${missingVocab.length} từ vựng và ${missingExams.size} đề thi liên kết. Hãy nạp đủ nội dung trước. Chưa thay đổi dữ liệu.`);
     }
 
-    const existingCards = await tx.srsCard.findMany({ select: { vocabHanzi: true, vocabId: true, lastReview: true, reps: true } });
+    const existingCards = await tx.srsCard.findMany({
+      where: { userId }, select: { vocabHanzi: true, vocabId: true, lastReview: true, reps: true },
+    });
     const byWord = new Map(existingCards.map((c) => [c.vocabHanzi, c]));
     let keptCards = 0;
     for (const item of backup.srsCards) {
@@ -54,12 +95,14 @@ export async function restoreProgress(db: PrismaClient, backup: ProgressBackup) 
         continue;
       }
       const data = { ...item, vocabId, due: new Date(item.due), lastReview };
-      await tx.srsCard.upsert({ where: { vocabHanzi: item.vocabHanzi }, create: data, update: data });
+      await tx.srsCard.upsert({
+        where: { userId_vocabHanzi: { userId, vocabHanzi: item.vocabHanzi } },
+        create: { ...data, userId }, update: data,
+      });
     }
 
-    // Hai bảng lịch sử không có khóa duy nhất ngoài ID cục bộ. Ghép theo khóa logic
-    // trong cùng giao dịch, giữ các lần thi khác nhau của cùng một đề.
     const previousAttempts = await tx.examAttempt.findMany({
+      where: { userId },
       select: { examSlug: true, mode: true, createdAt: true, userAnswersJson: true, scoreTotal: true },
     });
     // Hai lần thi có thể trùng thời điểm ở độ chính xác mili giây. Đối chiếu thêm
@@ -85,58 +128,69 @@ export async function restoreProgress(db: PrismaClient, backup: ProgressBackup) 
         continue;
       }
       newAttempts.push({
-        ...attempt, examId, createdAt, scoreBreakdownJson: JSON.stringify(attempt.scoreBreakdownJson),
+        ...attempt, userId, examId, createdAt, scoreBreakdownJson: JSON.stringify(attempt.scoreBreakdownJson),
         userAnswersJson: JSON.stringify(attempt.userAnswersJson), aiFeedbackJson: JSON.stringify(attempt.aiFeedbackJson),
       });
     }
     if (newAttempts.length) await tx.examAttempt.createMany({ data: newAttempts });
 
     const previousNotes = await tx.mistakeNote.findMany({
-      select: { id: true, sourceType: true, refKey: true, createdAt: true, resolved: true, contentJson: true },
+      where: { userId }, omit: internalIds, orderBy: { id: "desc" },
     });
-    function noteKey(source: string, ref: string, at: Date, content: JsonFields["contentJson"]) {
-      // Một câu thi chỉ có một ghi chú. Cùng một từ lại có thể bị gõ sai theo nhiều cách.
-      return JSON.stringify(source === "exam" ? [source, ref] : [source, ref, at.getTime(), content]);
+    const byNote = new Map<string, typeof previousNotes>();
+    const usedRefs = new Set(previousNotes.map((m) => m.refKey));
+    for (const row of previousNotes) {
+      const key = noteKey(portableNote(row));
+      const matches = byNote.get(key) ?? [];
+      matches.push(row);
+      byNote.set(key, matches);
     }
-    const byNote = new Map(previousNotes.map((m) => {
-      const content = contentJsonSchema.parse(JSON.parse(m.contentJson));
-      return [noteKey(m.sourceType, m.refKey, m.createdAt, content), m];
-    }));
-    const insertedNotes = new Set<string>();
+    const nextIndex = new Map<string, number>();
     const newNotes = [];
     for (const item of backup.mistakeNotes) {
       const createdAt = new Date(item.createdAt);
-      const key = noteKey(item.sourceType, item.refKey, createdAt, item.contentJson);
-      const local = byNote.get(key);
+      const key = noteKey(item);
+      // Mỗi bản ghi cũ chỉ khớp một lần, kể cả khi hai lỗi trùng thời điểm.
+      const local = byNote.get(key)?.pop();
       if (local) {
         // Không ghi đè ghi chú cá nhân hoặc mở lại lỗi đã khắc phục bằng một bản sao cũ.
         if (item.resolved && !local.resolved && local.createdAt.getTime() === createdAt.getTime()) {
-          await tx.mistakeNote.update({ where: { id: local.id }, data: { resolved: true } });
+          await tx.mistakeNote.update({
+            where: { userId_refKey: { userId, refKey: local.refKey } }, data: { resolved: true },
+          });
         }
-      } else if (!insertedNotes.has(key)) {
-        insertedNotes.add(key);
-        newNotes.push({ ...item, createdAt, contentJson: JSON.stringify(item.contentJson) });
+        continue;
       }
+      let refKey = item.refKey;
+      let index = nextIndex.get(key) ?? 1;
+      while (usedRefs.has(refKey)) refKey = extraRef(item, index++);
+      nextIndex.set(key, index);
+      usedRefs.add(refKey);
+      newNotes.push({ ...item, userId, refKey, createdAt, contentJson: JSON.stringify(item.contentJson) });
     }
     if (newNotes.length) await tx.mistakeNote.createMany({ data: newNotes });
 
-    const logs = await tx.studyLog.findMany();
+    const logs = await tx.studyLog.findMany({ where: { userId } });
     const byDate = new Map(logs.map((l) => [l.dateKey, l]));
     for (const log of backup.studyLogs) {
       const existing = byDate.get(log.dateKey);
-      await tx.studyLog.upsert({ where: { dateKey: log.dateKey }, create: log, update: {
-        minutesStudied: Math.max(log.minutesStudied, existing?.minutesStudied ?? 0),
-        cardsReviewed: Math.max(log.cardsReviewed, existing?.cardsReviewed ?? 0),
-        unitsCompleted: Math.max(log.unitsCompleted, existing?.unitsCompleted ?? 0),
-      } });
+      await tx.studyLog.upsert({
+        where: { userId_dateKey: { userId, dateKey: log.dateKey } }, create: { ...log, userId },
+        update: {
+          minutesStudied: Math.max(log.minutesStudied, existing?.minutesStudied ?? 0),
+          cardsReviewed: Math.max(log.cardsReviewed, existing?.cardsReviewed ?? 0),
+          unitsCompleted: Math.max(log.unitsCompleted, existing?.unitsCompleted ?? 0),
+        },
+      });
     }
     if (backup.userSettings) {
-      const { id, ...settings } = backup.userSettings;
-      await tx.userSettings.upsert({ where: { id }, create: backup.userSettings, update: settings });
+      const { dailyGoalMinutes, targetHskLevel, showPinyin, showToneColors, showTranslation, theme } = backup.userSettings;
+      const settings = { dailyGoalMinutes, targetHskLevel, showPinyin, showToneColors, showTranslation, theme };
+      await tx.userSettings.upsert({ where: { userId }, create: { ...settings, userId }, update: settings });
     }
     return {
       cards: backup.srsCards.length - keptCards, keptCards, addedAttempts: newAttempts.length,
       addedNotes: newNotes.length, days: backup.studyLogs.length, settings: !!backup.userSettings,
     };
-  }, { timeout: 60_000 });
+  }, { timeout: 60_000, isolationLevel: "ReadCommitted" });
 }

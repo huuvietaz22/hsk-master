@@ -1,9 +1,12 @@
+import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, JetBrains_Mono, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
+import { SessionProvider } from "next-auth/react";
 import { AppShell } from "@/components/layout/AppShell";
+import { SessionBoundary } from "@/components/layout/SessionBoundary";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
-import { LookupProvider } from "@/components/chinese/LookupProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getCurrentSession } from "@/lib/auth-guard";
 import "./globals.css";
 
 const vietnam = Be_Vietnam_Pro({
@@ -19,6 +22,27 @@ export const metadata: Metadata = {
   description: "Tự học tiếng Trung qua bài đọc HSK, luyện viết, thi thử và hội thoại văn phòng.",
 };
 
+async function AccountLayout({ children }: { children: ReactNode }) {
+  const session = await getCurrentSession();
+  const user = session?.user;
+  const clientSession = session && user ? {
+    expires: session.expires,
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status },
+  } : null;
+
+  return (
+    <SessionProvider session={clientSession}>
+      <SessionBoundary initialUser={clientSession?.user}>
+        <ThemeProvider>
+          <TooltipProvider delay={250}>
+            <AppShell>{children}</AppShell>
+          </TooltipProvider>
+        </ThemeProvider>
+      </SessionBoundary>
+    </SessionProvider>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" suppressHydrationWarning className={`${vietnam.variable} ${zhSans.variable} ${zhSerif.variable} ${mono.variable}`}>
@@ -26,13 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.classList.toggle('dark',localStorage.getItem('theme')==='dark')}catch{}` }} />
       </head>
       <body>
-        <ThemeProvider>
-          <TooltipProvider delay={250}>
-            <LookupProvider>
-              <AppShell>{children}</AppShell>
-            </LookupProvider>
-          </TooltipProvider>
-        </ThemeProvider>
+        <Suspense fallback={<div role="status" className="grid min-h-dvh place-items-center text-sm text-muted-foreground">Đang tải…</div>}>
+          <AccountLayout>{children}</AccountLayout>
+        </Suspense>
       </body>
     </html>
   );

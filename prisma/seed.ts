@@ -1,3 +1,6 @@
+import { Prisma } from "@prisma/client";
+import { hash } from "bcryptjs";
+import { credentialsSchema } from "../lib/auth-validation";
 import { prisma } from "../lib/prisma";
 import { jsonSchemas, toneNumbersSchema } from "../lib/types";
 import { unit1 } from "./seed-data/unit-1";
@@ -6,6 +9,14 @@ import { exams } from "./seed-data/exams";
 import { officeScenarios } from "./seed-data/office";
 
 async function main() {
+  const admin = credentialsSchema.safeParse({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+  if (!admin.success) {
+    console.error("Cần ADMIN_EMAIL hợp lệ và ADMIN_PASSWORD từ 8 ký tự đến 72 byte. Chưa ghi dữ liệu.");
+    process.exitCode = 1;
+    return;
+  }
+  const { email, password } = admin.data;
+  const passwordHash = await hash(password, 12);
   const units = [unit1, unit2];
   const vocabulary = units.flatMap((unit) => unit.vocabulary);
 
@@ -46,15 +57,24 @@ async function main() {
 
   await prisma.$transaction([
     ...words, ...lessons, ...tests, ...scenarios,
-    // Chỉ tạo cấu hình mặc định lần đầu, không đặt lại lựa chọn của người học.
-    prisma.userSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} }),
+    // Upsert lồng nhau không đặt lại cài đặt, hạn mức hay trạng thái khóa khi chạy lại.
+    prisma.user.upsert({
+      where: { email },
+      create: { email, name: "Quản trị viên", role: "ADMIN", passwordHash, settings: { create: {} } },
+      update: { role: "ADMIN", passwordHash, settings: { upsert: { create: {}, update: {} } } },
+      select: { id: true },
+    }),
   ]);
-  console.log(`Đã nạp ${words.length} từ, ${lessons.length} bài học, ${tests.length} đề thi và ${scenarios.length} tình huống văn phòng.`);
+  console.log(`Đã cập nhật tài khoản Admin và nạp ${words.length} từ, ${lessons.length} bài học, ${tests.length} đề thi và ${scenarios.length} tình huống văn phòng.`);
 }
 
 main()
   .catch((error: unknown) => {
-    console.error("Không thể nạp dữ liệu mẫu:", error);
+    // Không in toàn bộ lỗi Prisma vì thông tin kết nối hoặc tham số có thể xuất hiện trong log.
+    const reason = error instanceof Prisma.PrismaClientInitializationError ? error.errorCode ?? "Không kết nối được PostgreSQL."
+      : error instanceof Prisma.PrismaClientKnownRequestError ? error.code
+      : "Hãy kiểm tra cấu hình, migration và nội dung mẫu.";
+    console.error("Không thể nạp dữ liệu mẫu:", reason);
     process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

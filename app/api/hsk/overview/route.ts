@@ -1,10 +1,10 @@
-import { connection } from "next/server";
+import { optionalUserId } from "@/lib/auth-guard";
 import { getHskOverview } from "@/lib/hsk";
 
 export async function GET() {
-  await connection();
+  const userId = await optionalUserId();
   try {
-    return Response.json(await getHskOverview(), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await getHskOverview(userId), { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "Không tải được lộ trình HSK. Vui lòng thử lại." }, { status: 500 });
   }

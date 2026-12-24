@@ -13,10 +13,16 @@ import { cn } from "@/lib/utils";
 
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { pinyinSyllables, SentencePinyin } from "./Pinyin";
+import { StudyLoginLink, useStudyUserId } from "./StudyAccess";
 
-export function SaveCard({ hanzi, inSrs, compact = false }: Pick<VocabularyLookup, "hanzi" | "inSrs"> & { compact?: boolean }) {
+type LookupProps = { hanzi: string; onLogin?: () => void };
+type SaveState = { saved: boolean; error: string; loginRequired?: boolean };
+
+export function SaveCard({ hanzi, inSrs, compact = false, onLogin }: LookupProps & { inSrs: boolean; compact?: boolean }) {
   const router = useRouter();
-  const [state, save, pending] = useActionState(async () => {
+  const userId = useStudyUserId();
+  const [state, save, pending] = useActionState<SaveState>(async () => {
+    if (!userId) return { saved: false, error: "", loginRequired: true };
     const fallback = "Chưa lưu được thẻ ôn tập.";
     try {
       const response = await fetch("/api/srs/add", {
@@ -24,6 +30,7 @@ export function SaveCard({ hanzi, inSrs, compact = false }: Pick<VocabularyLooku
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hanzi }),
       });
+      if (response.status === 401 || response.status === 403) return { saved: false, error: "", loginRequired: true };
       const data: { inSrs?: boolean; error?: string } = await response.json();
       if (!response.ok || !data.inSrs) return { saved: false, error: data.error || fallback };
       router.refresh();
@@ -31,7 +38,14 @@ export function SaveCard({ hanzi, inSrs, compact = false }: Pick<VocabularyLooku
     } catch {
       return { saved: false, error: fallback };
     }
-  }, { saved: inSrs, error: "" });
+  }, { saved: false, error: "" });
+
+  if (userId === undefined) return null;
+  if (!userId || state.loginRequired) return (
+    <StudyLoginLink className={compact ? "study-link text-xs" : "action w-full"} onNavigate={onLogin}>
+      Đăng nhập để lưu vào SRS
+    </StudyLoginLink>
+  );
 
   const saved = inSrs || state.saved;
   const Icon = pending ? LoaderCircle : saved ? Check : state.error ? RotateCcw : Plus;
@@ -52,7 +66,7 @@ export function SaveCard({ hanzi, inSrs, compact = false }: Pick<VocabularyLooku
 
 type LookupResult = VocabularyLookup | { error: string; missing: boolean };
 
-function LookupEntry({ hanzi }: { hanzi: string }) {
+function LookupEntry({ hanzi, onLogin }: LookupProps) {
   const { settings: { showToneColors } } = useTheme();
   const [result, setResult] = useState<LookupResult | null>(null);
   const [audioFailed, setAudioFailed] = useState(false);
@@ -190,20 +204,20 @@ function LookupEntry({ hanzi }: { hanzi: string }) {
       {audioFailed && <p role="alert" className="px-6 py-3 text-destructive">Không phát được âm thanh. Hãy thử nghe lại.</p>}
       {word && (
         <SheetFooter className="shrink-0 border-t border-border px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <SaveCard hanzi={word.hanzi} inSrs={word.inSrs} />
+          <SaveCard hanzi={word.hanzi} inSrs={word.inSrs} onLogin={onLogin} />
         </SheetFooter>
       )}
     </>
   );
 }
 
-export function LookupDrawer({ hanzi }: { hanzi: string }) {
+export function LookupDrawer({ hanzi, onLogin }: LookupProps) {
   return (
     <SheetContent
       side="right"
       className="min-w-0 gap-0 overflow-hidden border-border bg-card text-foreground duration-300 ease-out data-[side=right]:h-dvh data-[side=right]:w-[400px] data-[side=right]:max-w-full data-[side=right]:sm:max-w-full data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full"
     >
-      <LookupEntry key={hanzi} hanzi={hanzi} />
+      <LookupEntry key={hanzi} hanzi={hanzi} onLogin={onLogin} />
     </SheetContent>
   );
 }

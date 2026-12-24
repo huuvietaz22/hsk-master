@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { SearchResult } from "@/lib/study";
 
-// SQLite không bỏ dấu tiếng Việt hoặc dấu thanh Pinyin khi so khớp LIKE.
+// Tìm không phân biệt dấu tiếng Việt hay dấu thanh Pinyin, không phụ thuộc collation của DB.
 function normalize(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
     .replaceAll("đ", "d").replace(/[\s'’\-]+/g, "");

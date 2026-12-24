@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { Popover } from "@base-ui/react/popover";
+import { ChevronDown, CircleUserRound, LogIn, UserRoundPlus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { adminLink, profileLink } from "./navigation";
+import { SignOutButton } from "./SignOutButton";
+
+const menuItem = "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-muted aria-[current=page]:bg-primary-soft aria-[current=page]:text-brand";
+
+function GuestLinks({ close }: { close?: () => void }) {
+  const path = usePathname();
+  const query = useSearchParams().toString();
+  const callbackUrl = query ? `${path}?${query}` : path;
+  const href = (pathname: string) => callbackUrl === "/" ? pathname : { pathname, query: { callbackUrl } };
+  return (
+    <>
+      <Link href={href("/login")} className={close ? menuItem : "study-link"} onClick={close}>
+        {close && <LogIn size={18} aria-hidden="true" />}Đăng nhập
+      </Link>
+      <Link href={href("/register")} className={close ? menuItem : "action min-h-9 px-3"} onClick={close}>
+        {close && <UserRoundPlus size={18} aria-hidden="true" />}Đăng ký
+      </Link>
+    </>
+  );
+}
+
+export function AccountMenu({ compact }: { compact: boolean }) {
+  const { data } = useSession();
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const user = data?.user;
+  const active = user?.status === "ACTIVE";
+  const admin = active && user.role === "ADMIN";
+  const name = user?.name || user?.email || "Tài khoản";
+  const close = () => setOpen(false);
+  const badge = admin && <span className="shrink-0 rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-brand">Admin</span>;
+
+  if (!user && !compact) {
+    return <nav aria-label="Tài khoản" className="flex items-center justify-evenly gap-2"><GuestLinks /></nav>;
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger aria-label={user ? `Tài khoản: ${name}` : "Đăng nhập hoặc đăng ký"}
+        className={cn("icon-button data-popup-open:bg-muted", compact ? "text-brand" : "h-auto w-full gap-2 px-2 py-2 text-left")}>
+        <CircleUserRound size={22} className="shrink-0" aria-hidden="true" />
+        {!compact && user && <>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1 text-sm font-semibold text-foreground">
+              <span className="truncate">{name}</span>{badge}
+            </span>
+            {user.name && user.email && <span className="block truncate text-xs leading-relaxed">{user.email}</span>}
+          </span>
+          <ChevronDown size={15} className="shrink-0" aria-hidden="true" />
+        </>}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align={compact ? "end" : "start"} sideOffset={8} collisionPadding={12} className="z-50">
+          <Popover.Popup className="panel max-h-[var(--available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-2 shadow-lg">
+            <Popover.Title className={cn("flex items-center gap-2 px-3 pt-2 text-sm font-semibold", !user && "sr-only")}>
+              <span className="min-w-0 wrap-anywhere">{name}</span>{badge}
+            </Popover.Title>
+            {user ? (
+              <>
+                <div className="mb-1 border-b px-3 pt-1 pb-3 text-xs leading-relaxed wrap-anywhere text-muted-foreground">
+                  {user.name && user.email}
+                  {!active && <p className="text-destructive">Tài khoản đã bị khóa.</p>}
+                </div>
+                {active && (admin ? [profileLink, adminLink] : [profileLink]).map(({ href, label, icon: Icon }) => (
+                  <Link key={href} href={href} onClick={close} className={menuItem}
+                    aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}>
+                    <Icon size={18} aria-hidden="true" />{label}
+                  </Link>
+                ))}
+                <SignOutButton />
+              </>
+            ) : <GuestLinks close={close} />}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

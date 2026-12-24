@@ -19,6 +19,8 @@ const attempt = z.strictObject({
   scoreBreakdownJson: scoreBreakdownJsonSchema, userAnswersJson: userAnswersJsonSchema,
   aiFeedbackJson: aiFeedbackJsonSchema,
 }).refine((a) => {
+  // Hai bảng tra theo mã câu hỏi có khóa động, khác các đối tượng strict bên ngoài.
+  if ([a.userAnswersJson, a.aiFeedbackJson].some((fields) => "userId" in fields || "ownerId" in fields)) return false;
   const parts = Object.values(a.scoreBreakdownJson);
   if (!parts.length || (a.mode !== "full" && (parts.length !== 1 || !a.scoreBreakdownJson[a.mode]))) return false;
   if (Object.keys(a.aiFeedbackJson).length && !a.scoreBreakdownJson.writing) return false;
@@ -37,6 +39,7 @@ export const backupSchema = z.strictObject({
   srsCards: z.array(card).refine((rows) => new Set(rows.map((c) => c.vocabHanzi)).size === rows.length),
   examAttempts: z.array(attempt), mistakeNotes: z.array(note),
   studyLogs: z.array(log).refine((rows) => new Set(rows.map((l) => l.dateKey)).size === rows.length),
-  userSettings: preferencesSchema.extend({ id: z.literal(1) }).nullable(),
+  // Chỉ định dạng v1 dùng số 1; tệp không chứa khóa cài đặt hoặc tài khoản trong CSDL.
+  userSettings: z.strictObject({ ...preferencesSchema.shape, id: z.literal(1) }).nullable(),
 });
 export type ProgressBackup = z.infer<typeof backupSchema>;

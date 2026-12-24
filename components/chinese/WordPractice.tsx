@@ -6,6 +6,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { MiZiGeCanvas } from "./MiZiGeCanvas";
 import { RubyWord } from "./RubyWord";
 import { useLookup } from "./LookupProvider";
+import { StudyLoginLink, useStudyUserId } from "./StudyAccess";
 
 interface WordPreview {
   hanzi: string;
@@ -13,7 +14,19 @@ interface WordPreview {
   toneNumbers: string;
 }
 
-export function WordPractice({ words, review }: { words: WordPreview[]; review: boolean }) {
+type PracticeProps = { words: WordPreview[]; review: boolean };
+
+export function WordPractice({ words, review }: PracticeProps) {
+  const userId = useStudyUserId();
+  if (review && !userId) return (
+    <div className="panel p-6 text-center text-sm" role="status">
+      {userId === undefined ? "Đang tải thẻ…" : <StudyLoginLink>Đăng nhập để xem thẻ đến hạn</StudyLoginLink>}
+    </div>
+  );
+  return <Dictionary key={userId ?? "guest"} words={words} review={review} userId={userId} />;
+}
+
+function Dictionary({ words, review, userId }: PracticeProps & { userId: string | null | undefined }) {
   const { openLookup } = useLookup();
   const [query, setQuery] = useState("");
   const [character, setCharacter] = useState("学");
@@ -36,7 +49,13 @@ export function WordPractice({ words, review }: { words: WordPreview[]; review: 
         </form>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">{review ? "Thẻ đến hạn" : "Từ vựng HSK"}</h2>
-          <Link className="study-link" href={review ? "/toolbox" : "/toolbox?srs=1"}>{review ? "Xem từ vựng" : "Thẻ đến hạn"}</Link>
+          {userId ? (
+            <Link className="study-link" href={review ? "/toolbox" : "/toolbox?srs=1"}>{review ? "Xem từ vựng" : "Thẻ đến hạn"}</Link>
+          ) : userId === null && (
+            <Link className="study-link" href={{ pathname: "/login", query: { callbackUrl: "/toolbox?srs=1" } }}>
+              Đăng nhập để xem thẻ đến hạn
+            </Link>
+          )}
         </div>
         <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.75rem),1fr))] gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
           {words.map((word) => <RubyWord key={word.hanzi} text={word.hanzi} pinyin={word.pinyin} toneNumbers={word.toneNumbers} className="min-h-[72px] rounded-xl border" />)}

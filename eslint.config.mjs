@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party source datasets and generated content are not application code.
+    "data/raw/**",
+    "data/generated/**",
   ]),
 ]);
 

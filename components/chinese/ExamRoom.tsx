@@ -85,11 +85,10 @@ function QuestionGrid({ paper, draft, goTo }: { paper: ExamPaper; draft: Draft; 
   );
 }
 
-function Session({ paper }: { paper: ExamPaper }) {
+function Session({ paper, draftKey }: { paper: ExamPaper; draftKey: string }) {
   const router = useRouter();
   const { refreshStreak } = useTheme();
-  const key = `exam:v1:${paper.slug}:${paper.mode}`;
-  const [draft, setDraft] = useState(() => loadDraft(key, paper));
+  const [draft, setDraft] = useState(() => loadDraft(draftKey, paper));
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.floor((Date.now() - draft.started) / 1000)));
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState<ExamResult>();
@@ -108,8 +107,8 @@ function Session({ paper }: { paper: ExamPaper }) {
   const locked = !!draft.submittedAt;
 
   useEffect(() => {
-    if (!result && !draft.submittedAt) saveDraft(key, draft);
-  }, [key, draft, result]);
+    if (!result && !draft.submittedAt) saveDraft(draftKey, draft);
+  }, [draftKey, draft, result]);
 
   async function submit() {
     if (busy.current || result) return;
@@ -122,7 +121,7 @@ function Session({ paper }: { paper: ExamPaper }) {
     const submittedAt = draft.submittedAt ?? new Date(timed ? Math.min(deadline, Date.now()) : Date.now()).toISOString();
     let frozen = { ...draft, submittedAt };
     setDraft(frozen);
-    setCanResume(saveDraft(key, frozen));
+    setCanResume(saveDraft(draftKey, frozen));
     const elapsed = Math.max(0, Math.floor((Date.parse(submittedAt) - draft.started) / 1000));
     try {
       const writing = paper.questions.filter((q) => q.skill === "writing" && draft.answers[q.id]?.trim());
@@ -142,7 +141,7 @@ function Session({ paper }: { paper: ExamPaper }) {
           ...frozen, aiFeedback: { ...frozen.aiFeedback, [q.id]: grade.data }, receipts: { ...frozen.receipts, [q.id]: receipt },
         };
         setDraft(frozen);
-        setCanResume(saveDraft(key, frozen));
+        setCanResume(saveDraft(draftKey, frozen));
       }
       setNotice("Đang chấm điểm và lưu bài thi…");
       const response = await fetch(`/api/exams/${encodeURIComponent(paper.slug)}/submit`, {
@@ -157,12 +156,12 @@ function Session({ paper }: { paper: ExamPaper }) {
         if (response.status === 400) {
           const reset = { ...frozen, aiFeedback: {}, receipts: {} };
           setDraft(reset);
-          setCanResume(saveDraft(key, reset));
+          setCanResume(saveDraft(draftKey, reset));
         }
         setError(data.error || "Chưa thể nộp bài.");
         return;
       }
-      saveDraft(key, null);
+      saveDraft(draftKey, null);
       setResult(data);
       refreshStreak();
       router.refresh();
@@ -286,8 +285,10 @@ function Session({ paper }: { paper: ExamPaper }) {
 
 const subscribe = () => () => {};
 
-export function ExamRoom({ paper }: { paper: ExamPaper }) {
+export function ExamRoom({ paper, userId }: { paper: ExamPaper; userId: string }) {
   // Chỉ khởi động đồng hồ sau khi trang tương tác được, không tính lúc Next.js tải trước.
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
-  return ready ? <Session paper={paper} /> : <p role="status" className="panel p-6">Đang mở đề thi…</p>;
+  const draftKey = `exam:v2:${userId}:${paper.slug}:${paper.mode}`;
+  return ready ? <Session key={draftKey} draftKey={draftKey} paper={paper} />
+    : <p role="status" className="panel p-6">Đang mở đề thi…</p>;
 }

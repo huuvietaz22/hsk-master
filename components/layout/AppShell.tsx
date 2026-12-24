@@ -1,33 +1,24 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { MotionConfig, motion } from "framer-motion";
-import { ChevronRight, Flame, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { ChevronRight, Flame, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LookupProvider } from "@/components/chinese/LookupProvider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./AccountMenu";
 import { CommandPalette } from "./CommandPalette";
 import { RouterStatus } from "./RouterStatus";
-import { useTheme } from "./ThemeProvider";
-import { navigation } from "./navigation";
+import { ThemeButton, useTheme } from "./ThemeProvider";
+import { adminLink, navigation, profileLink } from "./navigation";
 
-function ThemeButton({ compact }: { compact: boolean }) {
-  const { settings: { theme }, changeSettings } = useTheme();
-  const dark = theme === "dark";
-  const label = dark ? "Chế độ sáng" : "Chế độ tối";
-  const Icon = dark ? Sun : Moon;
-  return (
-    <button type="button" title={label} aria-label={label} onClick={() => changeSettings({ theme: dark ? "light" : "dark" })}
-      className={cn("icon-button", !compact && "h-11 w-full justify-start gap-3 px-3 text-sm font-medium")}>
-      <Icon size={19} />{!compact && label}
-    </button>
-  );
-}
+const sections = [...navigation, profileLink, adminLink];
 
 function useCurrentSection() {
   const segment = useSelectedLayoutSegment();
-  return navigation.find((item) => item.href === `/${segment ?? ""}`) ?? navigation[0];
+  return sections.find((item) => item.href === `/${segment ?? ""}`) ?? navigation[0];
 }
 
 function Breadcrumb() {
@@ -71,10 +62,15 @@ function Seal() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const segment = useSelectedLayoutSegment();
+  if (segment === "login" || segment === "register") return children;
+  return <LookupProvider><StudyShell>{children}</StudyShell></LookupProvider>;
+}
+
+function StudyShell({ children }: { children: ReactNode }) {
   const [compact, setCompact] = useState(false);
   const { streak } = useTheme();
   const toggleLabel = compact ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
-  const streakLabel = streak === null ? "Chuỗi ngày học" : `${streak} ngày học liên tiếp`;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -94,31 +90,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Tooltip>
           </div>
           <nav aria-label="Điều hướng chính" className={cn("flex-1 space-y-1.5 overflow-y-auto py-1", compact ? "px-2.5" : "px-4")}>
-            <Suspense fallback={null}><NavItems compact={compact} /></Suspense>
+            <NavItems compact={compact} />
           </nav>
           <div className={cn("flex flex-col gap-3 border-t py-5", compact ? "items-center px-2" : "px-4")}>
-            <div title={streakLabel} className={cn("flex items-center rounded-xl bg-secondary-soft text-sm", compact ? "flex-col gap-1 p-2" : "gap-3 p-3.5")}>
-              <Flame size={21} aria-hidden="true" className="shrink-0 fill-warning/15 text-warning" />
-              <span className="font-mono font-medium tabular-nums">{streak ?? "–"}</span>
-              <span className={compact ? "sr-only" : "-ml-1.5 text-[13px]"}>ngày học liên tiếp</span>
-            </div>
+            {streak !== null && (
+              <div title={`${streak} ngày học liên tiếp`} className={cn("flex items-center rounded-xl bg-secondary-soft text-sm", compact ? "flex-col gap-1 p-2" : "gap-3 p-3.5")}>
+                <Flame size={21} aria-hidden="true" className="shrink-0 fill-warning/15 text-warning" />
+                <span className="font-mono font-medium tabular-nums">{streak}</span>
+                <span className={compact ? "sr-only" : "-ml-1.5 text-[13px]"}>ngày học liên tiếp</span>
+              </div>
+            )}
             <ThemeButton compact={compact} />
+            <AccountMenu compact={compact} />
           </div>
         </aside>
         <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b bg-background/85 px-3 backdrop-blur-md min-[390px]:gap-2 min-[390px]:px-4 sm:gap-4 md:px-6 lg:px-8">
           <nav aria-label="Vị trí hiện tại" className="mr-auto flex min-w-0 items-center gap-2 text-sm font-medium">
             <Link href="/" aria-label="HSK Master" className="md:hidden"><Seal /></Link>
-            <Suspense fallback={null}><Breadcrumb /></Suspense>
+            <Breadcrumb />
           </nav>
           <CommandPalette />
           <RouterStatus />
-          <div className="md:hidden"><ThemeButton compact /></div>
+          <div className="flex items-center gap-1 min-[390px]:gap-2 sm:gap-4 md:hidden">
+            <ThemeButton compact />
+            <AccountMenu compact />
+          </div>
         </header>
         <main id="noi-dung" className="mx-auto max-w-6xl px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:py-8">
           {children}
         </main>
         <nav aria-label="Điều hướng di động" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card px-1 pb-[calc(.4rem+env(safe-area-inset-bottom))] md:hidden">
-          <Suspense fallback={null}><NavItems compact mobile /></Suspense>
+          <NavItems compact mobile />
         </nav>
       </div>
     </MotionConfig>

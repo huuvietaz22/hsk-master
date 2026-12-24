@@ -2,7 +2,7 @@ import type { SrsCard, Unit, Vocabulary } from "@prisma/client";
 import type { Grade } from "ts-fsrs";
 import type { Example, GrammarPoint, Reading } from "./types";
 
-export type CardSnapshot = Omit<SrsCard, "due" | "lastReview"> & {
+export type CardSnapshot = Omit<SrsCard, "userId" | "due" | "lastReview"> & {
   due: string;
   lastReview: string | null;
 };
@@ -33,6 +33,7 @@ export interface HskOverview {
   levels: { level: number; mastered: number; total: number; units: UnitProgress[] }[];
   dueCount: number;
   targetHskLevel: number;
+  dailyGoalMinutes: number;
 }
 
 export interface StudyClock {

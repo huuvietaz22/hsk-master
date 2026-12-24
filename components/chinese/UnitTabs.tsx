@@ -9,6 +9,7 @@ import { playChineseAudio } from "@/lib/audio";
 import type { HskWord, UnitDetail } from "@/lib/hsk-types";
 import { useLookup } from "./LookupProvider";
 import { SaveCard } from "./LookupDrawer";
+import { lastUnitKey, StudyLoginLink, useStudyUserId } from "./StudyAccess";
 import { RubyWord } from "./RubyWord";
 import { MiZiGeCanvas } from "./MiZiGeCanvas";
 import { FlashcardDeck } from "./FlashcardDeck";
@@ -21,7 +22,7 @@ const sections = [
   { label: "Ngữ pháp", icon: BookText }, { label: "Bài đọc", icon: BookOpen },
 ];
 
-function VocabularyGrid({ words }: { words: HskWord[] }) {
+function VocabularyGrid({ words, canSave }: { words: HskWord[]; canSave: boolean }) {
   const { openLookup } = useLookup();
   const { settings } = useTheme();
   const [failed, setFailed] = useState<string>();
@@ -41,14 +42,14 @@ function VocabularyGrid({ words }: { words: HskWord[] }) {
           {failed === word.hanzi && <p role="alert" className="text-xs text-destructive">Không phát được. Hãy thử lại.</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold tracking-wide text-brand uppercase">{word.hanViet}</span>
-            {word.mastered && <span className="text-muted-foreground">Đã thuộc</span>}
+            {canSave && word.mastered && <span className="text-muted-foreground">Đã thuộc</span>}
           </div>
           <p className="mt-1.5 mb-5 flex-1 leading-relaxed">{word.meaningVi}</p>
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-3">
             <button className="flex h-9 items-center gap-1 text-[13px] text-muted-foreground hover:text-brand" onClick={() => openLookup(word.hanzi)}>
               Chi tiết <ChevronRight size={14} />
             </button>
-            <SaveCard compact hanzi={word.hanzi} inSrs={!!word.srsCard} />
+            {canSave && <SaveCard compact hanzi={word.hanzi} inSrs={!!word.srsCard} />}
           </div>
         </li>
       ))}
@@ -92,9 +93,11 @@ function Practice({ words }: { words: HskWord[] }) {
 
 export function UnitTabs({ unit }: { unit: UnitDetail }) {
   const [tab, setTab] = useState(0);
+  const userId = useStudyUserId();
   useEffect(() => {
-    try { localStorage.setItem("hsk:last-unit", unit.slug); } catch { /* Dùng tiến độ SRS thay thế. */ }
-  }, [unit.slug]);
+    if (!userId) return;
+    try { localStorage.setItem(lastUnitKey(userId), unit.slug); } catch { /* Dùng tiến độ SRS thay thế. */ }
+  }, [unit.slug, userId]);
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-6">
       <TabsList variant="line" aria-label="Nội dung bài học" className="w-full justify-start border-b p-0 group-data-horizontal/tabs:h-12 sm:gap-4">
@@ -105,8 +108,13 @@ export function UnitTabs({ unit }: { unit: UnitDetail }) {
           </TabsTrigger>
         ))}
       </TabsList>
-      <motion.div key={tab} initial={{ opacity: 0.6, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-        <TabsContent value={0}><VocabularyGrid words={unit.vocabulary} /></TabsContent>
+      <motion.div key={`${userId ?? "guest"}:${tab}`} initial={{ opacity: 0.6, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+        <TabsContent value={0}>
+          {userId === null && <p className="mb-4 text-sm text-muted-foreground">
+            <StudyLoginLink>Đăng nhập</StudyLoginLink> để lưu từ vào SRS và theo dõi tiến độ.
+          </p>}
+          <VocabularyGrid words={unit.vocabulary} canSave={!!userId} />
+        </TabsContent>
         <TabsContent value={1}><Practice words={unit.vocabulary} /></TabsContent>
         <TabsContent value={2}><UnitGrammar grammar={unit.grammar} /></TabsContent>
         <TabsContent value={3}><UnitReading reading={unit.reading} /></TabsContent>

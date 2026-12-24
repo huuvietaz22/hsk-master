@@ -45,7 +45,7 @@ export function publicPaper(exam: MockExam, sections: ExamSections, mode: ExamMo
 
 export class InvalidSubmission extends Error {}
 
-export function markExam(exam: MockExam, sections: ExamSections, submission: Submission) {
+export function markExam(userId: string, exam: MockExam, sections: ExamSections, submission: Submission) {
   const { mode, answers, aiFeedback, receipts } = submission;
   const selected = skills.filter((skill) => (mode === "full" || mode === skill) && sections[skill].length);
   if (!selected.length) throw new InvalidSubmission("Đề này không có phần thi đã chọn.");
@@ -73,7 +73,7 @@ export function markExam(exam: MockExam, sections: ExamSections, submission: Sub
       } else if (answer) {
         const feedback = aiFeedback[item.id];
         const receipt = receipts[item.id];
-        if (!feedback || !receipt || !verifyReceipt(receipt, gradeReceipt(exam.hskLevel, writingPrompt(item), answer, feedback))) {
+        if (!feedback || !receipt || !verifyReceipt(receipt, gradeReceipt(userId, exam.hskLevel, writingPrompt(item), answer, feedback))) {
           throw new InvalidSubmission("Kết quả chấm Viết không khớp. Hãy chấm lại bài viết.");
         }
         fraction = feedback.score / feedback.maxScore;

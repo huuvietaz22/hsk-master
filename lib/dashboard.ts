@@ -1,7 +1,7 @@
 import type { StudyLog } from "@prisma/client";
 import type { UnitProgress } from "./hsk-types";
 
-export type StudyDay = Omit<StudyLog, "id">;
+export type StudyDay = Omit<StudyLog, "id" | "userId">;
 
 export function lastThirtyDays(today: Date) {
   return Array.from({ length: 30 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29 + i, 12));

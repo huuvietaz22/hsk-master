@@ -6,11 +6,11 @@ export function dateKey(day: Date) {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
-export async function getStudyStreak() {
+export async function getStudyStreak(userId: string) {
   const day = new Date();
   const days = await prisma.studyLog.findMany({
     where: {
-      dateKey: { lte: dateKey(day) },
+      userId, dateKey: { lte: dateKey(day) },
       OR: [{ minutesStudied: { gt: 0 } }, { cardsReviewed: { gt: 0 } }, { unitsCompleted: { gt: 0 } }],
     },
     orderBy: { dateKey: "desc" }, select: { dateKey: true },

@@ -30,14 +30,14 @@ test("Chấm trọn đề và từng kỹ năng, kể cả câu bỏ trống, b�
   const { exam, sections } = hsk1;
   const answers = Object.fromEntries(sections.listening.map((q) => [q.id, q.answer]));
   answers[sections.reading[0].id] = sections.reading[0].answer;
-  const { result, mistakes, data } = markExam(exam, sections, submissionSchema.parse({ mode: "full", answers, elapsedSeconds: 72 }));
+  const { result, mistakes, data } = markExam("student", exam, sections, submissionSchema.parse({ mode: "full", answers, elapsedSeconds: 72 }));
   assert.equal(result.scoreTotal, 120);
   assert.equal(result.maxScore, 200);
   assert.equal(mistakes.length, 4);
   assert.equal(new Set(mistakes.map((item) => item.refKey)).size, 4);
   assert.equal(jsonSchemas.contentJson.parse(JSON.parse(mistakes[0].contentJson)).userAnswer, null);
   assert.equal(Object.keys(jsonSchemas.userAnswersJson.parse(JSON.parse(data.userAnswersJson))).length, 10);
-  const practice = markExam(exam, sections, submissionSchema.parse({ mode: "reading", answers: {}, elapsedSeconds: 5 }));
+  const practice = markExam("student", exam, sections, submissionSchema.parse({ mode: "reading", answers: {}, elapsedSeconds: 5 }));
   assert.equal(practice.result.maxScore, 100);
   assert.equal(practice.mistakes.length, 5);
   assert.deepEqual(Object.keys(practice.result.scoreBreakdown), ["reading"]);
@@ -50,7 +50,7 @@ test("Không nhận điểm tự khai, đáp án ngoài đề hay kỹ năng kh�
   assert.equal(submissionSchema.safeParse({ ...input, scoreTotal: 100 }).success, false);
   for (const invalid of [{ mode: "writing" }, { answers: { [sections.reading[0].id]: sections.reading[0].answer } },
     { answers: { [sections.listening[0].id]: "Không có trong lựa chọn" } }]) {
-    assert.throws(() => markExam(exam, sections, submissionSchema.parse({ ...input, ...invalid })), InvalidSubmission);
+    assert.throws(() => markExam("student", exam, sections, submissionSchema.parse({ ...input, ...invalid })), InvalidSubmission);
   }
 });
 
@@ -64,16 +64,17 @@ test("Chấm Viết: chuẩn hóa thang điểm, từ chối thay đổi bài l�
     const grade = writingGrade.parse({ score: 7, maxScore: 10,
       corrections: [{ original: answer, fixed: "我昨天去学校。", reasonVi: "Đặt thời gian trước động từ." }],
       overallFeedbackVi: "Chú ý trật tự từ.", upgradedVersionZh: "我昨天去学校。", upgradedVersionVi: "Hôm qua tôi đến trường." });
-    const receipt = gradeReceipt(3, writingPrompt(item), answer, grade);
+    const receipt = gradeReceipt("student", 3, writingPrompt(item), answer, grade);
     const input = { mode: "writing", elapsedSeconds: 80, answers: { [item.id]: answer },
       aiFeedback: { [item.id]: grade }, receipts: { [item.id]: receipt } };
-    const { result } = markExam(exam, sections, submissionSchema.parse(input));
+    const { result } = markExam("student", exam, sections, submissionSchema.parse(input));
+    assert.throws(() => markExam("other-student", exam, sections, submissionSchema.parse(input)), InvalidSubmission);
     assert.equal(result.scoreTotal, 35); // Câu đầu bỏ trống, câu còn lại đạt 7/10.
     assert.equal(result.review.length, 2);
     assert.equal(result.aiFeedback[item.id].corrections.length, 1);
     for (const invalid of [{ receipts: {} }, { answers: { [item.id]: "你好。" } },
       { aiFeedback: { [item.id]: { ...grade, score: 10 } } }, { aiFeedback: {} }]) {
-      assert.throws(() => markExam(exam, sections, submissionSchema.parse({ ...input, ...invalid })), InvalidSubmission);
+      assert.throws(() => markExam("student", exam, sections, submissionSchema.parse({ ...input, ...invalid })), InvalidSubmission);
     }
     assert.equal(writingGrade.safeParse({ ...grade, score: 12 }).success, false);
     assert.equal(writingGrade.safeParse({ ...grade, corrections: [{ fixed: "我昨天去学校。" }] }).success, false);

@@ -3,15 +3,17 @@ import { publicPaper } from "./exam";
 import { skills, type ExamMode, type ExamSummary } from "./exam-types";
 import { sectionsJsonSchema } from "./types";
 
-export async function getExams(hskLevel?: number): Promise<ExamSummary[]> {
+export async function getExams(userId: string, hskLevel?: number): Promise<ExamSummary[]> {
   const bestByMode = prisma.examAttempt.groupBy({
-    by: ["examId", "mode"], where: hskLevel ? { exam: { hskLevel } } : {}, _max: { scoreTotal: true },
+    by: ["examId", "mode"],
+    where: { userId, ...(hskLevel ? { exam: { hskLevel } } : {}) },
+    _max: { scoreTotal: true },
   });
   const [exams, scores] = await prisma.$transaction([
     prisma.mockExam.findMany({
       where: { hskLevel }, orderBy: [{ hskLevel: "asc" }, { slug: "asc" }],
       include: { attempts: {
-        take: 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        where: { userId }, take: 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: { scoreTotal: true, mode: true, createdAt: true },
       } },
     }),

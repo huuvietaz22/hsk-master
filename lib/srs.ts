@@ -8,7 +8,12 @@ import { examplesJsonSchema } from "./types";
 const scheduler = DefaultScheduler({ version: "FSRS-6", learningSteps: ["10m"], relearningSteps: ["10m"] });
 
 export function toSnapshot(card: SrsCard): CardSnapshot {
-  return { ...card, due: card.due.toISOString(), lastReview: card.lastReview?.toISOString() ?? null };
+  return {
+    id: card.id, vocabId: card.vocabId, vocabHanzi: card.vocabHanzi,
+    due: card.due.toISOString(), lastReview: card.lastReview?.toISOString() ?? null,
+    stability: card.stability, difficulty: card.difficulty, elapsedDays: card.elapsedDays,
+    scheduledDays: card.scheduledDays, reps: card.reps, lapses: card.lapses, state: card.state,
+  };
 }
 
 export function isMastered(card: Pick<SrsCard, "state"> | null) {

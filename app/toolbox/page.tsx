@@ -5,6 +5,7 @@ import { MistakeBook } from "@/components/chinese/MistakeBook";
 import { PinyinTable } from "@/components/chinese/PinyinTable";
 import { ToolboxSettings } from "@/components/chinese/ToolboxSettings";
 import { WordPractice } from "@/components/chinese/WordPractice";
+import { optionalUserId } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { contentJsonSchema } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,20 @@ const tabs = [
   { id: "settings", label: "Cài đặt và sao lưu", icon: Settings2 },
 ] as const;
 
+function LoginPrompt({ returnTo, reason }: { returnTo: string; reason: string }) {
+  return (
+    <section className="panel space-y-4 p-8 text-center">
+      <p className="text-sm text-muted-foreground">Đăng nhập để {reason}.</p>
+      <Link href={{ pathname: "/login", query: { callbackUrl: returnTo } }} className="action">Đăng nhập</Link>
+    </section>
+  );
+}
+
 async function Dictionary({ review }: { review: boolean }) {
+  const userId = review ? await optionalUserId() : null;
+  if (review && !userId) return <LoginPrompt returnTo="/toolbox?srs=1" reason="ôn lại các từ đã lưu vào SRS" />;
   const words = await prisma.vocabulary.findMany({
-    where: review ? { srsCard: { due: { lte: new Date() } } } : undefined,
+    where: userId ? { srsCards: { some: { userId, due: { lte: new Date() } } } } : undefined,
     orderBy: { id: "asc" }, take: 24,
     select: { hanzi: true, pinyin: true, toneNumbers: true },
   });
@@ -29,7 +41,11 @@ async function Dictionary({ review }: { review: boolean }) {
 }
 
 async function Mistakes() {
-  const rows = await prisma.mistakeNote.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  const userId = await optionalUserId();
+  if (!userId) return <LoginPrompt returnTo="/toolbox?tab=mistakes" reason="xem và quản lý sổ lỗi sai của bạn" />;
+  const rows = await prisma.mistakeNote.findMany({
+    where: { userId }, omit: { userId: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
   const notes = rows.map(({ createdAt, contentJson, ...note }) => {
     let content = null;
     try { content = contentJsonSchema.parse(JSON.parse(contentJson)); } catch { /* Vẫn hiển thị ghi chú cũ. */ }
@@ -57,7 +73,9 @@ export default async function ToolboxPage({ searchParams }: PageProps<"/toolbox"
       {selected === "pinyin" && <PinyinTable />}
       {(selected === "radicals" || selected === "classifiers") && <ChineseReference key={selected} kind={selected} />}
       {selected === "mistakes" && <Mistakes />}
-      {selected === "settings" && <ToolboxSettings />}
+      {selected === "settings" && (await optionalUserId() ? <ToolboxSettings /> : (
+        <LoginPrompt returnTo="/toolbox?tab=settings" reason="đồng bộ cài đặt và sao lưu tiến độ" />
+      ))}
     </div>
   );
 }

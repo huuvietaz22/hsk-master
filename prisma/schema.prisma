@@ -3,14 +3,86 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String     @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          Role       @default(USER)
+  status        UserStatus @default(ACTIVE)
+  aiDailyQuota  Int        @default(15)
+  aiDailyUsed   Int        @default(0)
+  aiQuotaDate   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  accounts     Account[]
+  sessions     Session[]
+  srsCards     SrsCard[]
+  examAttempts ExamAttempt[]
+  mistakeNotes MistakeNote[]
+  studyLogs    StudyLog[]
+  settings     UserSettings?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
 }
 
 // Nội dung học tập. Các trường *Json lưu chuỗi đã kiểm tra bằng lib/types.ts.
 model Vocabulary {
-  id           Int      @id @default(autoincrement())
-  hanzi        String   @unique
+  id           Int       @id @default(autoincrement())
+  hanzi        String    @unique
   pinyin       String
   toneNumbers  String
   hanViet      String
@@ -22,7 +94,7 @@ model Vocabulary {
   mnemonic     String
   examplesJson String
   audioUrl     String?
-  srsCard      SrsCard?
+  srsCards     SrsCard[]
 }
 
 model Unit {
@@ -70,8 +142,10 @@ model OfficeScenario {
 // Tiến độ cá nhân. Không xóa dây chuyền khi cập nhật nội dung.
 model SrsCard {
   id            Int        @id @default(autoincrement())
-  vocabId       Int        @unique
-  vocabHanzi    String     @unique
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabId       Int
+  vocabHanzi    String
   due           DateTime
   stability     Float
   difficulty    Float
@@ -82,6 +156,10 @@ model SrsCard {
   state         Int
   lastReview    DateTime?
   vocabulary    Vocabulary @relation(fields: [vocabId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, vocabHanzi])
+  @@unique([userId, vocabId])
+  @@index([userId, due])
 }
 
 enum ExamMode {
@@ -102,6 +180,10 @@ model ExamAttempt {
   aiFeedbackJson     String
   createdAt          DateTime @default(now())
   exam               MockExam @relation(fields: [examId], references: [id], onDelete: Restrict)
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 enum MistakeSource {
@@ -118,18 +200,28 @@ model MistakeNote {
   noteVi      String
   resolved    Boolean       @default(false)
   createdAt   DateTime      @default(now())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, refKey])
 }
 
 model StudyLog {
   id             Int    @id @default(autoincrement())
-  dateKey        String @unique
+  dateKey        String
   minutesStudied Int
   cardsReviewed  Int
   unitsCompleted Int
+  userId         String
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
 }
 
 model UserSettings {
-  id               Int     @id @default(1)
+  id               String  @id @default(cuid())
+  userId           String  @unique
+  user             User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   dailyGoalMinutes Int     @default(20)
   targetHskLevel   Int     @default(1)
   showPinyin       Boolean @default(true)
