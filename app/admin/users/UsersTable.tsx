@@ -89,7 +89,7 @@ function ConfirmAction({ selection, onCancel, onSaved }: {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap justify-end gap-3">
             <button type="button" disabled={busy} className="min-h-11 rounded-xl border px-4 text-sm hover:bg-muted" onClick={onCancel}>Hủy</button>
-            <button type="submit" className={danger ? "action bg-destructive hover:bg-destructive/90" : "action"} disabled={busy}>
+            <button type="submit" className={danger ? "action action-danger" : "action"} disabled={busy}>
               {busy ? "Đang lưu…" : action === "quota" ? "Lưu hạn mức" : "Xác nhận"}
             </button>
           </div>

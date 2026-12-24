@@ -11,7 +11,7 @@ interface Health {
   latencyMs: number;
 }
 
-export function RouterStatus() {
+export function RouterStatus({ compact = false }: { compact?: boolean }) {
   const [health, setHealth] = useState<Health>();
   const [checking, setChecking] = useState(true);
   useEffect(() => {
@@ -40,10 +40,7 @@ export function RouterStatus() {
         aria-label={`9Router: ${status}. ${health?.model ?? ""}. Kiểm tra lại`} aria-busy={checking}
         onClick={() => setChecking(true)}>
         <span aria-hidden="true" className={cn("size-2 rounded-full", checking ? "bg-warning" : health?.online ? "bg-success" : "bg-destructive")} />
-        <span className="max-[410px]:hidden">9Router</span>
-        <span className="hidden w-32 truncate border-l pl-2 text-left font-mono text-xs leading-relaxed text-muted-foreground lg:block xl:w-40">
-          {health?.model || (checking ? "Đang kiểm tra…" : "Chưa kết nối")}
-        </span>
+        {!compact && <span>9Router</span>}
         <RefreshCw size={13} className={cn("text-muted-foreground", checking && "animate-spin")} />
       </TooltipTrigger>
       <TooltipContent side="bottom" className="block leading-5">

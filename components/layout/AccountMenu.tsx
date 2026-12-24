@@ -41,14 +41,16 @@ export function AccountMenu({ compact }: { compact: boolean }) {
   const badge = admin && <span className="shrink-0 rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-brand">Admin</span>;
 
   if (!user && !compact) {
-    return <nav aria-label="Tài khoản" className="flex items-center justify-evenly gap-2"><GuestLinks /></nav>;
+    return <nav aria-label="Tài khoản" className="flex items-center gap-3 whitespace-nowrap"><GuestLinks /></nav>;
   }
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger aria-label={user ? `Tài khoản: ${name}` : "Đăng nhập hoặc đăng ký"}
-        className={cn("icon-button data-popup-open:bg-muted", compact ? "text-brand" : "h-auto w-full gap-2 px-2 py-2 text-left")}>
-        <CircleUserRound size={22} className="shrink-0" aria-hidden="true" />
+        className={cn("icon-button data-popup-open:bg-muted", compact ? "size-10 text-brand" : "h-auto w-full gap-2 px-2 py-1.5 text-left")}>
+        {user ? <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-brand">
+          {Array.from(name.trim())[0]?.toLocaleUpperCase("vi-VN")}
+        </span> : <CircleUserRound size={22} className="shrink-0" aria-hidden="true" />}
         {!compact && user && <>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1 text-sm font-semibold text-foreground">
@@ -60,7 +62,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         </>}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align={compact ? "end" : "start"} sideOffset={8} collisionPadding={12} className="z-50">
+        <Popover.Positioner align="end" sideOffset={8} collisionPadding={12} className="z-50">
           <Popover.Popup className="panel max-h-[var(--available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-2 shadow-lg">
             <Popover.Title className={cn("flex items-center gap-2 px-3 pt-2 text-sm font-semibold", !user && "sr-only")}>
               <span className="min-w-0 wrap-anywhere">{name}</span>{badge}

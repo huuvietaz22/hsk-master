@@ -18,8 +18,8 @@ const zhSerif = Noto_Serif_SC({ variable: "--font-noto-serif", weight: "variable
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
-  title: { default: "HSK Master · Tổng quan", template: "%s · HSK Master" },
-  description: "Tự học tiếng Trung qua bài đọc HSK, luyện viết, thi thử và hội thoại văn phòng.",
+  title: { default: "HSK Master · Luyện thi HSK 1–6 và tiếng Trung văn phòng", template: "%s · HSK Master" },
+  description: "Học tiếng Trung cho người Việt qua thẻ từ SRS, luyện viết chữ Hán, thi thử HSK 1–6 và hội thoại văn phòng cùng AI.",
 };
 
 async function AccountLayout({ children }: { children: ReactNode }) {

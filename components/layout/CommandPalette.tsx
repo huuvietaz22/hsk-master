@@ -27,9 +27,9 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <button type="button" aria-label="Tìm kiếm nhanh" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
-        className="icon-button sm:w-auto sm:gap-2.5 sm:border sm:bg-card sm:px-3 sm:text-[13px]" onClick={() => setOpen(true)}>
-        <Search size={17} /><span className="hidden sm:inline">Tìm kiếm</span>
-        <kbd className="ml-5 hidden rounded-md border bg-background px-1.5 py-0.5 font-mono text-[11px] lg:block">Ctrl K</kbd>
+        className="icon-button size-10 sm:w-auto sm:gap-2.5 sm:border sm:bg-background sm:px-3 sm:text-[13px] lg:w-64 lg:justify-start xl:w-80" onClick={() => setOpen(true)}>
+        <Search size={17} /><span className="hidden sm:inline">Tìm kiếm<span className="hidden xl:inline"> từ vựng, bài học</span>…</span>
+        <kbd className="ml-auto hidden rounded-md border bg-card px-1.5 py-0.5 font-mono text-[11px] lg:block">Ctrl K</kbd>
       </button>
       <DialogContent className="top-[15%] max-h-[76dvh] translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-2xl p-0 shadow-xl sm:max-w-xl">
         <DialogTitle className="sr-only">Tìm kiếm nhanh</DialogTitle>
