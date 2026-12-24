@@ -1,6 +1,7 @@
 "use client";
 
 import type { Voice } from "@/lib/types";
+import { resolveAudioUrl } from "./audio-url";
 
 export interface ChineseAudioOptions {
   audioUrl?: string | null;
@@ -28,7 +29,7 @@ export function createChineseAudioPlayer({
 }: ChineseAudioOptions) {
   const phrase = text.trim();
   const sources = new Set<string>();
-  if (audioUrl?.trim()) sources.add(audioUrl.trim());
+  if (audioUrl?.trim()) sources.add(resolveAudioUrl(audioUrl.trim()));
   if (phrase) sources.add(`/api/audio?${new URLSearchParams({ text: phrase, voice })}`);
 
   let remaining = sources.values();

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { consumeAiQuota, refundAiQuota, type AiQuota } from "./ai-quota";
 
 const retryDelays = [1_000, 2_000, 4_000];
-let client: OpenAI | undefined;
+const defaultTimeout = 45_000;
 
 export class AiError extends Error {
   constructor(message: string, readonly status: number, readonly quota?: AiQuota) {
@@ -18,18 +18,23 @@ export class AiError extends Error {
   }
 }
 
-// Khởi tạo khi có yêu cầu, không kết nối lúc build hoặc tự chuyển sang máy chủ khác.
+// Chỉ dùng endpoint đã khai báo. Không để SDK tự chọn máy chủ khi thiếu biến môi trường.
 function getClient() {
-  if (client) return client;
-  const baseURL = process.env.AI_BASE_URL?.trim();
+  const baseURL = process.env.AI_BASE_URL?.trim().replace(/\/+$/, "");
   const apiKey = process.env.AI_API_KEY?.trim();
-  const timeout = Number(process.env.AI_TIMEOUT_MS ?? 45_000);
-  if (!baseURL || !apiKey || !Number.isSafeInteger(timeout) || timeout <= 0) {
-    throw new AiError("Hãy kiểm tra cấu hình kết nối 9Router.", 503);
+  const model = process.env.AI_MODEL?.trim();
+  const configuredTimeout = Number(process.env.AI_TIMEOUT_MS?.trim() || defaultTimeout);
+  const production = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+  const url = baseURL && URL.canParse(baseURL) ? new URL(baseURL) : null;
+  if (!url || !apiKey || !model || !Number.isSafeInteger(configuredTimeout) || configuredTimeout < 1 ||
+      !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
+      (production && /^(localhost\.?|127\..*|0\.0\.0\.0|\[::1\])$/i.test(url.hostname))) {
+    throw new AiError("Trợ lý AI đang ngoại tuyến. Vui lòng thử lại sau.", 503);
   }
-  // Tắt retry mặc định của SDK để cả lỗi mạng và lỗi JSON dùng chung một hạn mức.
-  client = new OpenAI({ baseURL, apiKey, timeout, maxRetries: 0 });
-  return client;
+  // Cả chuỗi retry dùng chung thời gian chờ, chừa thời gian hoàn lượt trước khi hàm kết thúc.
+  const timeout = production ? Math.min(defaultTimeout, configuredTimeout) : configuredTimeout;
+  const ai = new OpenAI({ baseURL, apiKey, timeout, maxRetries: 0 });
+  return { ai, model, timeout };
 }
 
 /** Lấy đúng khối JSON đầu tiên, bỏ lời dẫn/kết mà không cắt nhầm dấu ngoặc trong chuỗi. */
@@ -96,30 +101,34 @@ async function requestAiJson<T>(
   messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
   zodSchema: z.ZodType<T>,
 ): Promise<T> {
-  const model = process.env.AI_MODEL?.trim();
-  if (!model) throw new AiError("Chưa cấu hình mô hình AI cho 9Router.", 503);
-  const ai = getClient();
+  const { ai, model, timeout } = getClient();
+  const deadline = performance.now() + timeout;
+  const timedOut = () => new AiError("Trợ lý AI phản hồi quá lâu. Hãy thử lại.", 504);
   for (let attempt = 0; ; attempt++) {
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0) throw timedOut();
     try {
-      const result = await ai.chat.completions.create({ model, messages });
+      const result = await ai.chat.completions.create({ model, messages }, {
+        timeout: remaining, signal: AbortSignal.timeout(remaining), fetchOptions: { cache: "no-store", redirect: "error" },
+      });
       const raw = result.choices?.[0]?.message?.content ?? "";
       const parsed: unknown = JSON.parse(extractCleanJson(raw));
       return zodSchema.parse(parsed);
     } catch (error) {
+      if (performance.now() >= deadline || error instanceof APIConnectionTimeoutError ||
+        (error instanceof Error && (error.name === "APIUserAbortError" || error.name === "TimeoutError"))) throw timedOut();
       if (!retryable(error)) {
-        throw new AiError("9Router không chấp nhận yêu cầu. Hãy kiểm tra cấu hình AI.", 502);
+        throw new AiError("Dịch vụ AI không chấp nhận yêu cầu. Hãy kiểm tra cấu hình AI.", 502);
       }
-      if (attempt >= retryDelays.length) {
+      if (attempt >= retryDelays.length || performance.now() + retryDelays[attempt] >= deadline) {
         if (error instanceof SyntaxError || error instanceof z.ZodError) {
           throw new AiError("Phản hồi AI không đúng định dạng. Vui lòng thử lại.", 502);
         }
-        if (error instanceof APIConnectionTimeoutError || (error instanceof APIError && (error.status === 408 || error.status === 504))) {
-          throw new AiError("9Router phản hồi quá lâu. Hãy thử lại.", 504);
-        }
+        if (error instanceof APIError && (error.status === 408 || error.status === 504)) throw timedOut();
         if (error instanceof APIConnectionError) {
-          throw new AiError("Không kết nối được với 9Router. Hãy kiểm tra dịch vụ và thử lại.", 503);
+          throw new AiError("Không kết nối được với trợ lý AI. Vui lòng thử lại.", 503);
         }
-        throw new AiError("9Router đang bận. Vui lòng thử lại sau ít phút.", 503);
+        throw new AiError("Dịch vụ AI đang bận. Vui lòng thử lại sau ít phút.", 503);
       }
       await delay(retryDelays[attempt]);
     }
@@ -131,7 +140,9 @@ export async function checkAiHealth() {
   const started = performance.now();
   let online = false;
   try {
-    await getClient().models.list({ timeout: 3_000, fetchOptions: { cache: "no-store" } });
+    const { ai, timeout } = getClient();
+    const budget = Math.min(timeout, 3_000);
+    await ai.models.list({ timeout: budget, signal: AbortSignal.timeout(budget), fetchOptions: { cache: "no-store", redirect: "error" } });
     online = true;
   } catch {
     // Không trả khóa API, địa chỉ nội bộ hay chi tiết lỗi của SDK về trình duyệt.

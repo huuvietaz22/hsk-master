@@ -2,6 +2,7 @@ import type { NextAuthConfig } from "next-auth";
 
 // Middleware chỉ đọc JWT đã ký. Không nhập Prisma, bcrypt hay bất kỳ module Node nào ở đây.
 const authConfig = {
+  trustHost: true,
   pages: { signIn: "/login", error: "/login" },
   session: { strategy: "jwt" },
   providers: [],
