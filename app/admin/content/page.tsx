@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { BookOpenText, BriefcaseBusiness, ClipboardList, Languages } from "lucide-react";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { contentType } from "@/lib/admin-content-schema";
+import { ContentManager } from "./ContentManager";
+
+export const metadata = { title: "Nội dung CMS" };
+const tabs = [
+  { type: "vocab", label: "Từ vựng", icon: Languages },
+  { type: "units", label: "Bài đọc (Unit)", icon: BookOpenText },
+  { type: "exams", label: "Đề thi (MockExam)", icon: ClipboardList },
+  { type: "office", label: "Văn phòng (Office)", icon: BriefcaseBusiness },
+] as const;
+
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ type?: string | string[] }> }) {
+  await requireAdminPage();
+  const type = contentType.catch("vocab").parse((await searchParams).type);
+  return (
+    <div className="space-y-5">
+      <h1 className="page-title">Nội dung CMS</h1>
+      <nav aria-label="Loại học liệu" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {tabs.map(({ type: key, label, icon: Icon }) => (
+          <Link key={key} href={`/admin/content?type=${key}`} scroll={false} aria-current={type === key ? "page" : undefined}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl border bg-card px-2 text-center text-xs font-medium hover:border-brand/50 aria-[current=page]:border-brand/50 aria-[current=page]:bg-primary-soft aria-[current=page]:text-brand sm:text-sm">
+            <Icon size={17} aria-hidden className="shrink-0" />{label}
+          </Link>
+        ))}
+      </nav>
+      <ContentManager key={type} type={type} />
+    </div>
+  );
+}

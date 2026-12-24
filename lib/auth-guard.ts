@@ -37,6 +37,12 @@ export async function requireAdmin() {
   return user.role === "ADMIN" ? user : denied(403, "Chỉ quản trị viên mới có quyền truy cập.");
 }
 
+export async function requireAdminPage() {
+  const admin = await requireAdmin();
+  if (admin instanceof Response) redirect(admin.status === 401 ? "/login" : "/");
+  return admin;
+}
+
 export async function requirePageUser(path: string) {
   const user = await requireUser();
   if (user instanceof Response) {

@@ -1,0 +1,162 @@
+"use client";
+
+import { useEffect, useState, type SubmitEvent } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import type { ContentList, ContentRow } from "@/lib/admin-content";
+import { officeCategory, type ContentType } from "@/lib/admin-content-schema";
+import { useAccountFetch } from "@/lib/use-account-fetch";
+import { ContentEditor, type EditorAction } from "./ContentEditor";
+import { categoryLabels, control, levels, typeLabels } from "./fields";
+
+const initialQuery = { q: "", level: "", category: "", page: 1 };
+const count = new Intl.NumberFormat("vi-VN").format;
+
+function summary(item: ContentRow) {
+  if ("hanzi" in item) {
+    const tags = [item.hsk2Level && `2.0 · HSK ${item.hsk2Level}`, item.hsk3Level && `3.0 · HSK ${item.hsk3Level}`].filter(Boolean);
+    return { title: item.hanzi, subtitle: item.pinyin, info: item.meaningVi, level: tags.join(" / ") || "Chưa xếp cấp" };
+  }
+  const info = "category" in item ? categoryLabels[item.category] : "topic" in item ? `Bài ${item.orderIndex} · ${item.topic}` : `${item.durationMinutes} phút`;
+  return { title: item.title, subtitle: item.slug, info, level: `HSK ${"level" in item ? item.level : item.hskLevel}` };
+}
+
+export function ContentManager({ type }: { type: ContentType }) {
+  const accountFetch = useAccountFetch();
+  const [query, setQuery] = useState(initialQuery);
+  const [term, setTerm] = useState("");
+  const [result, setResult] = useState<ContentList | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [action, setAction] = useState<EditorAction | null>(null);
+  const loading = !result && !error;
+  const filtered = !!(query.q || query.level || query.category);
+
+  function request(next: typeof initialQuery) {
+    setNotice("");
+    setError("");
+    setResult(null);
+    setQuery({ ...next });
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(query.page), limit: "20" });
+    if (query.q) params.set("q", query.q);
+    if (query.level) params.set("level", query.level);
+    if (query.category) params.set("category", query.category);
+    async function load() {
+      try {
+        const response = await accountFetch(`/api/admin/content/${type}?${params}`, { cache: "no-store", signal: controller.signal });
+        const body = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok) setError(body.error || "Không tải được danh sách.");
+        else setResult(body);
+      } catch {
+        if (!controller.signal.aborted) setError("Không thể tải nội dung. Hãy kiểm tra kết nối.");
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [accountFetch, type, query]);
+
+  function search(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    request({ ...query, q: term.trim(), page: 1 });
+  }
+  function reset() {
+    setTerm("");
+    request(initialQuery);
+  }
+  function saved(message: string) {
+    if (action?.kind === "create") reset();
+    else request({ ...query, page: result?.page ?? query.page });
+    setAction(null);
+    setNotice(message);
+  }
+
+  return (
+    <section className="min-w-0 space-y-4" aria-label={`Quản lý ${typeLabels[type]}`}>
+      <form role="search" onSubmit={search} className="panel flex flex-wrap items-center gap-3 p-4">
+        <label className="relative min-w-0 flex-[1_1_15rem]">
+          <Search aria-hidden size={17} className="absolute top-3.5 left-3 text-muted-foreground" />
+          <input type="search" aria-label="Từ khóa" maxLength={254} value={term} onChange={(event) => setTerm(event.target.value)}
+            placeholder={type === "vocab" ? "Chữ Hán, Pinyin, nghĩa…" : type === "units" ? "Tiêu đề, slug, chủ đề…" : "Tiêu đề hoặc slug…"}
+            className={`${control} w-full pl-10`} />
+        </label>
+        <select aria-label="Cấp HSK" className={`${control} max-sm:flex-1`} value={query.level}
+          onChange={(event) => request({ ...query, level: event.target.value, q: term.trim(), page: 1 })}>
+          <option value="">Mọi cấp HSK</option>
+          {levels.map((n) => <option value={n} key={n}>HSK {n}</option>)}
+        </select>
+        {type === "office" && <select aria-label="Chủ đề" className={`${control} max-sm:flex-1`} value={query.category}
+          onChange={(event) => request({ ...query, category: event.target.value, q: term.trim(), page: 1 })}>
+          <option value="">Mọi chủ đề</option>
+          {officeCategory.options.map((c) => <option value={c} key={c}>{categoryLabels[c]}</option>)}
+        </select>}
+        <button type="submit" className="min-h-11 rounded-xl border px-4 text-sm font-medium hover:bg-muted">Tìm kiếm</button>
+        {filtered && <button type="button" className="study-link min-h-10" onClick={reset}>Xóa bộ lọc</button>}
+        <button type="button" className="action ml-auto max-sm:w-full" onClick={() => setAction({ kind: "create" })}>
+          <Plus size={17} /> Thêm mới
+        </button>
+      </form>
+      {notice && <div role="status" className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-2 text-sm text-success">
+        <CheckCircle2 size={18} aria-hidden />{notice}
+        <button type="button" aria-label="Đóng thông báo" className="icon-button ml-auto" onClick={() => setNotice("")}><X size={15} /></button>
+      </div>}
+      <div className="panel overflow-hidden" aria-busy={loading}>
+        {loading && <p className="p-10 text-center text-sm text-muted-foreground" role="status">Đang tải {typeLabels[type]}…</p>}
+        {error && <div className="space-y-3 p-8 text-center text-sm" role="alert">
+          <p className="text-destructive">{error}</p><button className="study-link" onClick={() => request(query)}>Thử lại</button>
+        </div>}
+        {result && !result.items.length && <div className="space-y-3 p-10 text-center text-sm text-muted-foreground">
+          <p>{filtered ? "Không tìm thấy nội dung phù hợp." : `Chưa có ${typeLabels[type]}.`}</p>
+          {filtered && <button className="study-link" onClick={reset}>Xem tất cả</button>}
+        </div>}
+        {result && result.items.length > 0 && <>
+          <table className="block w-full text-left text-sm md:table md:table-fixed">
+            <thead className="bg-muted text-xs text-muted-foreground max-md:sr-only">
+              <tr>
+                <th className="w-[32%] px-4 py-3 font-medium" scope="col">{type === "vocab" ? "Chữ Hán / Pinyin" : "Tiêu đề / Slug"}</th>
+                <th className="px-3 py-3 font-medium" scope="col">{{ vocab: "Nghĩa tiếng Việt", units: "Bài / Chủ đề", exams: "Thời gian", office: "Chủ đề" }[type]}</th>
+                <th className="w-[21%] px-3 py-3 font-medium" scope="col">Cấp độ</th>
+                <th className="w-36 px-4 py-3 text-right font-medium" scope="col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y max-md:block">
+              {result.items.map((item) => {
+                const { title, subtitle, info, level } = summary(item);
+                return (
+                  <tr key={item.id} className="hover:bg-muted/40 max-md:grid max-md:gap-2 max-md:p-4">
+                    <th scope="row" className="space-y-1 font-normal wrap-anywhere md:px-4 md:py-3">
+                      <p className={type === "vocab" ? "font-zh-sans text-xl font-medium" : "font-semibold"}>{title}</p>
+                      <p className="text-[13px] text-muted-foreground">{subtitle}</p>
+                    </th>
+                    <td className="wrap-anywhere md:px-3 md:py-3">{info}</td>
+                    <td className="text-xs leading-relaxed text-muted-foreground md:px-3 md:py-3">{level}</td>
+                    <td className="md:px-3 md:py-3">
+                      <div className="flex flex-wrap gap-1 md:justify-end">
+                        <button className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 font-medium hover:bg-muted" aria-label={`Sửa ${title}`}
+                          onClick={() => setAction({ kind: "edit", id: item.id, label: title })}><Pencil size={14} /> Sửa</button>
+                        <button className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 font-medium text-destructive hover:bg-primary-soft" aria-label={`Xóa ${title}`}
+                          onClick={() => setAction({ kind: "delete", id: item.id, label: `${title} · ${subtitle}` })}><Trash2 size={14} /> Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <nav aria-label="Phân trang học liệu" className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm">
+            <span className="text-muted-foreground">{count((result.page - 1) * result.limit + 1)}–{count((result.page - 1) * result.limit + result.items.length)} / {count(result.total)} mục</span>
+            <div className="flex items-center gap-3">
+              <button className="icon-button border" aria-label="Trang trước" disabled={result.page <= 1} onClick={() => request({ ...query, page: result.page - 1 })}><ChevronLeft size={17} /></button>
+              <span className="tabular-nums">Trang {result.page} / {result.totalPages}</span>
+              <button className="icon-button border" aria-label="Trang sau" disabled={result.page >= result.totalPages} onClick={() => request({ ...query, page: result.page + 1 })}><ChevronRight size={17} /></button>
+            </div>
+          </nav>
+        </>}
+      </div>
+      {action && <ContentEditor type={type} action={action} onClose={() => setAction(null)} onSaved={saved} />}
+    </section>
+  );
+}

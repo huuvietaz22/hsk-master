@@ -5,6 +5,10 @@ const vietnamDay = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
+export function vietnamDateKey(now = Date.now()) {
+  return vietnamDay.format(now);
+}
+
 type QuotaUser = Pick<User, "role" | "aiDailyQuota" | "aiDailyUsed" | "aiQuotaDate">;
 
 function snapshot(user: QuotaUser, dateKey: string) {
@@ -21,7 +25,7 @@ export async function getUserAiQuota(userId: string) {
     where: { id: userId },
     select: { role: true, aiDailyQuota: true, aiDailyUsed: true, aiQuotaDate: true },
   });
-  return snapshot(user, vietnamDay.format(Date.now()));
+  return snapshot(user, vietnamDateKey());
 }
 
 export async function consumeAiQuota(userId: string) {
@@ -34,7 +38,7 @@ export async function consumeAiQuota(userId: string) {
     if (!user) return { allowed: false, reason: "missing" } as const;
     if (user.status !== "ACTIVE") return { allowed: false, reason: "banned" } as const;
 
-    const dateKey = vietnamDay.format(Date.now());
+    const dateKey = vietnamDateKey();
     const current = snapshot(user, dateKey);
     const allowed = current.isUnlimited || current.used < current.quota;
     const used = current.used + (allowed ? 1 : 0);
@@ -48,7 +52,7 @@ export async function consumeAiQuota(userId: string) {
 }
 
 // Lượt gọi bắt đầu trước nửa đêm không được trừ vào hạn mức của ngày tiếp theo.
-export async function refundAiQuota(userId: string, dateKey = vietnamDay.format(Date.now())) {
+export async function refundAiQuota(userId: string, dateKey = vietnamDateKey()) {
   await prisma.user.updateMany({
     where: { id: userId, aiQuotaDate: dateKey, aiDailyUsed: { gt: 0 } },
     data: { aiDailyUsed: { decrement: 1 } },
