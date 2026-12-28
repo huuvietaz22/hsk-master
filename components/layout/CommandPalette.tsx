@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, BriefcaseBusiness, CornerDownLeft, Languages, Search } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useLookup } from "@/components/chinese/LookupProvider";
 import type { SearchResult } from "@/lib/study";
 import { blocksStudyShortcut, dialogIsOpen } from "@/lib/shortcuts";
@@ -13,6 +13,7 @@ const icons = { vocab: Languages, unit: BookOpen, office: BriefcaseBusiness };
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.ctrlKey === event.metaKey || event.key.toLowerCase() !== "k") return;
@@ -26,12 +27,12 @@ export function CommandPalette() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <button type="button" aria-label="Tìm kiếm nhanh" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
-        className="icon-button size-10 sm:w-auto sm:gap-2.5 sm:border sm:bg-background sm:px-3 sm:text-[13px] lg:w-64 lg:justify-start xl:w-80" onClick={() => setOpen(true)}>
-        <Search size={17} /><span className="hidden sm:inline">Tìm kiếm<span className="hidden xl:inline"> từ vựng, bài học</span>…</span>
-        <kbd className="ml-auto hidden rounded-md border bg-card px-1.5 py-0.5 font-mono text-[11px] lg:block">Ctrl K</kbd>
-      </button>
-      <DialogContent className="top-[15%] max-h-[76dvh] translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-2xl p-0 shadow-xl sm:max-w-xl">
+      <DialogTrigger ref={trigger} type="button" aria-label="Tìm kiếm nhanh" aria-keyshortcuts="Control+k Meta+k"
+        className="icon-button sm:w-auto sm:gap-2.5 sm:border sm:bg-background sm:px-3 sm:text-sm lg:w-56 lg:justify-start xl:w-80">
+        <Search size={18} aria-hidden /><span className="hidden sm:inline">Tìm kiếm<span className="hidden xl:inline"> từ vựng, bài học</span>…</span>
+        <kbd className="ml-auto hidden rounded-md border bg-card px-1.5 py-0.5 font-mono text-xs lg:block">Ctrl K</kbd>
+      </DialogTrigger>
+      <DialogContent finalFocus={trigger} className="top-[12dvh] max-h-[76dvh] origin-top translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogTitle className="sr-only">Tìm kiếm nhanh</DialogTitle>
         <DialogDescription className="sr-only">Dùng phím mũi tên để chọn, Enter để mở kết quả.</DialogDescription>
         <SearchBox close={() => setOpen(false)} />
@@ -72,12 +73,12 @@ function SearchBox({ close }: { close: () => void }) {
 
   return (
     <>
-      <div className="flex items-center gap-3 border-b px-5 pr-12">
-        <Search size={19} className="text-muted-foreground" />
+      <div className="flex items-center gap-3 border-b px-5 pr-14 focus-within:border-brand">
+        <Search size={19} aria-hidden className="shrink-0 text-muted-foreground" />
         <input autoFocus role="combobox" aria-label="Từ khóa" aria-expanded="true" aria-controls="ket-qua"
           aria-autocomplete="list" aria-activedescendant={found?.[active] ? `goi-y-${active}` : undefined}
           placeholder="Từ vựng, bài học, hội thoại…" maxLength={100} value={query}
-          className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"
+          className="my-1.5 h-11 min-w-0 flex-1 rounded-lg bg-transparent px-2 text-base"
           onChange={(event) => { setQuery(event.target.value); setActive(0); setFound(undefined); }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !found?.length) return;
@@ -92,7 +93,7 @@ function SearchBox({ close }: { close: () => void }) {
       <div className="min-h-0 overflow-y-auto px-2 pt-2 pb-3">
         <div role="status" className="px-3 py-2 text-xs text-muted-foreground">
           {found === undefined ? "Đang tìm…" : found === null ? <>
-            Không thể tìm kiếm. <button type="button" className="study-link" onClick={() => { setFound(undefined); setRetry(retry + 1); }}>Thử lại</button>
+            Không thể tìm kiếm. <button type="button" className="study-link min-h-11" onClick={() => { setFound(undefined); setRetry(retry + 1); }}>Thử lại</button>
           </> : !found.length ? "Không có kết quả phù hợp." : query ? "Kết quả tìm kiếm" : "Gợi ý cho bạn"}
         </div>
         <div role="listbox" aria-label="Kết quả" id="ket-qua" ref={list}>

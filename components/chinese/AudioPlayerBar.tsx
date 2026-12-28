@@ -41,7 +41,8 @@ export function AudioPlayerBar({ text, audioUrl, voice, onClose, autoPlay = fals
     <div
       role="group"
       aria-label="Trình phát âm thanh"
-      className="fixed right-0 bottom-[calc(5rem_+_env(safe-area-inset-bottom))] left-[var(--shell-offset,0px)] z-30 mx-auto flex w-[calc(100%_-_var(--shell-offset,0px)_-_2rem)] max-w-xl items-center gap-1 rounded-full border border-border bg-card p-2 text-sm text-foreground shadow-lg motion-safe:transition-[left,width] sm:gap-2 md:bottom-5"
+      data-slot="audio-player"
+      className="fixed right-0 bottom-[calc(5rem_+_env(safe-area-inset-bottom))] left-[var(--shell-offset,0px)] z-30 mx-auto flex w-[calc(100%_-_var(--shell-offset,0px)_-_2rem)] max-w-xl items-center gap-1 rounded-full border border-border bg-card p-2 text-sm text-foreground shadow-panel sm:gap-2 md:bottom-5"
     >
       <Button
         type="button"

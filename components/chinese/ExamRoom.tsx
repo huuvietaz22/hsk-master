@@ -251,7 +251,7 @@ function Session({ paper, draftKey }: { paper: ExamPaper; draftKey: string }) {
               : <button className="action px-4" onClick={() => setConfirm(true)}>Nộp bài <Send size={16} /></button>}
           </div>
         </section>
-        <aside className="panel sticky top-16 z-10 order-first space-y-1 p-3 shadow-sm sm:p-4 lg:order-last lg:max-h-[calc(100dvh-5rem)] lg:space-y-4 lg:overflow-y-auto lg:shadow-none xl:p-5">
+        <aside className="panel shell-tools order-first space-y-1 p-3 shadow-sm sm:p-4 lg:order-last lg:max-h-[calc(100dvh-var(--shell-clearance)-1rem)] lg:space-y-4 lg:overflow-y-auto lg:shadow-none xl:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 lg:block lg:space-y-3">
             <div>
               <p className="hidden text-[13px] text-muted-foreground lg:block">{timed ? "Thời gian còn lại" : "Thời gian đã luyện"}</p>

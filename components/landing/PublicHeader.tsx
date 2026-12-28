@@ -16,24 +16,24 @@ const sections = [
 export function PublicHeader() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur-xl">
-      <a href="#noi-dung" className="sr-only rounded-xl bg-card p-3 focus:not-sr-only focus:fixed">Đến nội dung</a>
-      <div className="landing-container flex h-[4.5rem] items-center justify-between gap-2">
-        <Link href="/" aria-label="HSK Master · Trang chủ" className="flex items-center rounded-xl"><AcademyLogo responsive /></Link>
+    <header className="shell-bar">
+      <a href="#noi-dung" className="skip-link">Đến nội dung</a>
+      <div className="flex w-full items-center justify-between gap-1.5 sm:gap-3">
+        <Link href="/" aria-label="HSK Master · Trang chủ" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl"><AcademyLogo responsive /></Link>
         <nav aria-label="Giới thiệu" className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex">
-          {sections.map(({ href, label }) => <Link key={href} href={href} className="py-3 transition-colors hover:text-brand">{label}</Link>)}
+          {sections.map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl hover:text-brand">{label}</Link>)}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <div className="hidden sm:block"><ThemeButton compact /></div>
-          <Link href="/login" className="hidden rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted sm:inline-flex">Đăng nhập</Link>
-          <Link href="/register" className="action min-h-10 px-3 text-xs sm:px-4 sm:text-sm">Bắt đầu miễn phí</Link>
+          <Link href="/login" className="hidden min-h-11 items-center rounded-xl px-3 text-sm font-medium hover:bg-muted sm:inline-flex">Đăng nhập</Link>
+          <Link href="/register" className="action btn-3d px-3 text-sm sm:px-4">Bắt đầu miễn phí</Link>
           <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Trigger aria-label={open ? "Đóng trình đơn" : "Mở trình đơn"} className="icon-button lg:hidden">
               {open ? <X size={21} /> : <Menu size={21} />}
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Positioner align="end" sideOffset={12} collisionPadding={12} className="z-50">
-                <Popover.Popup className="panel w-64 max-w-[calc(100vw-2rem)] space-y-1 p-2 shadow-lg">
+              <Popover.Positioner align="end" sideOffset={12} collisionPadding={16} className="z-40">
+                <Popover.Popup className="panel shell-overlay max-h-[var(--available-height)] w-64 max-w-[calc(100vw-2rem)] origin-top-right space-y-1 overflow-y-auto p-2">
                   <Popover.Title className="sr-only">Điều hướng</Popover.Title>
                   <nav className="flex flex-col text-sm font-medium" aria-label="Giới thiệu trên thiết bị di động">
                     {sections.map(({ href, label }) => <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 hover:bg-muted">{label}</Link>)}

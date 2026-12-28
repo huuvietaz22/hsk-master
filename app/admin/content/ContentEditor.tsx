@@ -179,7 +179,7 @@ export function ContentEditor({ type, action, onClose, onSaved }: {
             {feedback && <p role="alert" className="max-h-24 overflow-auto text-destructive wrap-anywhere">{feedback.error}</p>}
             <div className="flex items-center justify-end gap-3">
               <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-xl border px-4 hover:bg-muted">Hủy</button>
-              <button type="submit" className="action" disabled={!initial || busy}>
+              <button type="submit" className={removing ? "action action-danger" : "action"} disabled={!initial || busy}>
                 {busy && <LoaderCircle size={17} className="animate-spin" />}
                 {busy ? "Đang xử lý…" : removing ? "Xác nhận xóa" : editing ? "Lưu thay đổi" : "Thêm mới"}
               </button>

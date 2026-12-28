@@ -52,7 +52,7 @@ export function OfficeDialogue({ lines, phrases }: { lines: DialogueTurn[]; phra
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div role="group" aria-label="Mức hỗ trợ hội thoại"
-        className="sticky top-16 z-10 grid grid-cols-[1.5fr_1fr_1fr] gap-1 rounded-2xl border bg-muted p-1 shadow-sm sm:grid-cols-3">
+        className="shell-tools grid grid-cols-[1.5fr_1fr_1fr] gap-1 rounded-2xl border bg-muted p-1 shadow-sm sm:grid-cols-3">
         {modes.map((label, i) => (
           <button key={label} type="button" aria-pressed={mode === i} onClick={() => setMode(i)}
             className="min-h-10 rounded-xl px-1 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-brand aria-pressed:shadow-sm sm:text-sm">

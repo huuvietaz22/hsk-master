@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, BookOpenCheck, CheckCircle2, Layers, LibraryBig }
 import { optionalUserId } from "@/lib/auth-guard";
 import { getHskOverview } from "@/lib/hsk";
 import { cn } from "@/lib/utils";
+import { ProgressFill } from "@/components/motion/ProgressFill";
 
 export const metadata = { title: "Lộ trình HSK" };
 
@@ -20,8 +21,8 @@ export default async function HskPage({ searchParams }: PageProps<"/hsk">) {
           <h1 className="page-title">Lộ trình HSK</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Chọn cấp độ để xem bài học và số từ đã thuộc.</p>
         </div>
-        <Link href="/hsk/review" className="action"><Layers size={18} /> Ôn tập SRS
-          <span className="rounded-full bg-primary-foreground/15 px-2 py-0.5 font-mono text-xs" aria-label={`${dueCount} thẻ đến hạn`}>{dueCount}</span>
+        <Link href="/hsk/review" className="action btn-3d"><Layers size={18} /> Ôn tập SRS
+          <span className="rounded-full bg-on-cta/10 px-2 py-0.5 font-mono text-xs" aria-label={`${dueCount} thẻ đến hạn`}>{dueCount}</span>
         </Link>
       </header>
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6" aria-label="Cấp độ HSK">
@@ -35,11 +36,11 @@ export default async function HskPage({ searchParams }: PageProps<"/hsk">) {
               className={cn("panel p-3.5 transition-colors hover:border-brand/50 sm:p-4", active && "border-brand/75 ring-1 ring-brand/30")}>
               <span className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className={cn("text-sm font-semibold", active && "text-brand")}>HSK {level}</span>
-                <span className={cn("rounded-full bg-muted px-2 py-1 font-mono text-[11px] tabular-nums", active && "bg-primary-soft")}>{mastered}/{total}</span>
+                {total > 0 && <span className={cn("rounded-full bg-muted px-2 py-1 font-mono text-xs tabular-nums", active && "bg-primary-soft")}>{mastered}/{total}</span>}
               </span>
-              <span aria-hidden="true" className="mt-4 block h-1 overflow-hidden rounded-full bg-foreground/10">
-                <span className="block h-full rounded-full bg-[var(--progress-ink)] transition-[width]" style={{ width: `${percent}%` }} />
-              </span>
+              {total ? <span aria-hidden="true" className="mt-4 block h-1.5 overflow-hidden rounded-full bg-track">
+                <ProgressFill percent={percent} />
+              </span> : <span className="mt-3 block text-xs text-muted-foreground">Chưa có dữ liệu</span>}
             </Link>
           );
         })}

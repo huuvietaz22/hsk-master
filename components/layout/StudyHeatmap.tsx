@@ -47,7 +47,7 @@ export function StudyHeatmap({ days }: { days: StudyDay[] }) {
                   className={cn("relative h-8 min-w-0 rounded-md transition-shadow hover:ring-1 hover:ring-foreground/50", shades[shade],
                     selected === i && "ring-1 ring-foreground ring-offset-2 ring-offset-card")}>
                   <span className="sr-only"><DayDetails day={day} /></span>
-                  <span aria-hidden className={cn("font-mono text-xs tabular-nums", shade === 4 ? "text-[var(--on-highlight)]" : "text-foreground")}>
+                  <span aria-hidden className={cn("font-mono text-xs tabular-nums", shade === 4 ? "text-on-progress" : "text-foreground")}>
                     {day.dateKey.slice(-2)}
                   </span>
                 </TooltipTrigger>

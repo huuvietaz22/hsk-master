@@ -31,7 +31,7 @@ export function UnitReading({ reading }: { reading: Reading }) {
       <div
         role="group"
         aria-label="Tùy chọn hiển thị bài đọc"
-        className="panel sticky top-16 z-20 ml-auto flex w-fit max-w-full items-center justify-between gap-2 px-3 py-1 text-xs font-medium shadow-sm sm:gap-5 sm:px-4"
+        className="panel shell-tools ml-auto flex w-fit max-w-full items-center justify-between gap-2 px-3 py-1 text-xs font-medium shadow-sm sm:gap-5 sm:px-4"
       >
         {options.map(([key, label]) => (
           <label key={key} className="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-2 py-1 text-center sm:flex-row">

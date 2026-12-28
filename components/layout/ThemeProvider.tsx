@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useSession } from "next-auth/react";
 import { useAccountFetch } from "@/lib/use-account-fetch";
 import { Moon, Sun } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useMotionReduced } from "@/components/motion/MotionProvider";
 import type { Preferences } from "@/lib/study";
 import { cn } from "@/lib/utils";
 
@@ -115,8 +117,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     <ThemeContext.Provider value={{ settings, streak, changeSettings, replaceSettings, flushSettings, refreshStreak }}>
       {children}
       {canSync && saveFailed && (
-        <div role="alert" className="panel fixed top-16 right-4 z-40 p-3 text-sm shadow-md">
-          Chưa đồng bộ cài đặt. <button className="study-link" onClick={() => changeSettings(edited.current)}>Thử lại</button>
+        <div role="alert" className="panel fixed top-24 right-4 z-[var(--layer-toast)] max-w-[calc(100%-2rem)] px-4 py-1 text-sm shadow-panel">
+          Chưa đồng bộ cài đặt. <button className="study-link min-h-11" onClick={() => changeSettings(edited.current)}>Thử lại</button>
         </div>
       )}
     </ThemeContext.Provider>
@@ -131,13 +133,23 @@ export function useTheme() {
 
 export function ThemeButton({ compact }: { compact: boolean }) {
   const { settings: { theme }, changeSettings } = useTheme();
+  const reduced = useMotionReduced();
   const dark = theme === "dark";
   const label = dark ? "Chế độ sáng" : "Chế độ tối";
   const Icon = dark ? Sun : Moon;
   return (
     <button type="button" title={label} aria-label={label} onClick={() => changeSettings({ theme: dark ? "light" : "dark" })}
       className={cn("icon-button", !compact && "h-11 w-full justify-start gap-3 px-3 text-sm font-medium")}>
-      <Icon size={19} aria-hidden="true" />{!compact && label}
+      <span aria-hidden="true" className="grid size-5 place-items-center">
+        <AnimatePresence initial={false}>
+          <motion.span key={theme} className="col-start-1 row-start-1"
+            initial={reduced ? false : { rotate: -75, opacity: 0, scale: 0.7 }}
+            animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={{ rotate: 75, opacity: 0, scale: 0.7 }}
+            transition={{ duration: reduced ? 0 : 0.2, ease: "easeOut" }}>
+            <Icon size={20} />
+          </motion.span>
+        </AnimatePresence>
+      </span>{!compact && label}
     </button>
   );
 }

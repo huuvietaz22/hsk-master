@@ -2,23 +2,29 @@
 
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
 import { cn } from "cn"
+import { ProgressFill } from "@/components/motion/ProgressFill"
 
 function Progress({
   className,
   children,
   value,
+  min = 0,
+  max = 100,
   ...props
 }: ProgressPrimitive.Root.Props) {
+  const percent = value !== null && max > min ? 100 * (value - min) / (max - min) : null
   return (
     <ProgressPrimitive.Root
       value={value}
+      min={min}
+      max={max}
       data-slot="progress"
       className={cn("flex flex-wrap gap-3", className)}
       {...props}
     >
       {children}
       <ProgressTrack>
-        <ProgressIndicator />
+        {percent === null ? <ProgressIndicator className="shimmer w-full" /> : <ProgressFill percent={percent} />}
       </ProgressTrack>
     </ProgressPrimitive.Root>
   )
@@ -28,7 +34,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
+        "relative flex h-2 w-full items-center overflow-hidden rounded-full bg-track",
         className
       )}
       data-slot="progress-track"
@@ -44,7 +50,7 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={cn("h-full bg-primary transition-all", className)}
+      className={cn("h-full bg-progress", className)}
       {...props}
     />
   )

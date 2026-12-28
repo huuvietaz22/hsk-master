@@ -19,10 +19,10 @@ function GuestLinks({ close }: { close?: () => void }) {
   const href = (pathname: string) => callbackUrl === "/" ? pathname : { pathname, query: { callbackUrl } };
   return (
     <>
-      <Link href={href("/login")} className={close ? menuItem : "study-link"} onClick={close}>
+      <Link href={href("/login")} className={close ? menuItem : "study-link min-h-11"} onClick={close}>
         {close && <LogIn size={18} aria-hidden="true" />}Đăng nhập
       </Link>
-      <Link href={href("/register")} className={close ? menuItem : "action min-h-9 px-3"} onClick={close}>
+      <Link href={href("/register")} className={close ? menuItem : "action-secondary px-4"} onClick={close}>
         {close && <UserRoundPlus size={18} aria-hidden="true" />}Đăng ký
       </Link>
     </>
@@ -47,7 +47,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger aria-label={user ? `Tài khoản: ${name}` : "Đăng nhập hoặc đăng ký"}
-        className={cn("icon-button data-popup-open:bg-muted", compact ? "size-10 text-brand" : "h-auto w-full gap-2 px-2 py-1.5 text-left")}>
+        className={cn("icon-button data-popup-open:bg-muted", compact ? "text-brand" : "h-auto w-full gap-2 px-2 py-1.5 text-left")}>
         {user ? <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-brand">
           {Array.from(name.trim())[0]?.toLocaleUpperCase("vi-VN")}
         </span> : <CircleUserRound size={22} className="shrink-0" aria-hidden="true" />}
@@ -62,8 +62,8 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         </>}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="end" sideOffset={8} collisionPadding={12} className="z-50">
-          <Popover.Popup className="panel max-h-[var(--available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-2 shadow-lg">
+        <Popover.Positioner align="end" sideOffset={12} collisionPadding={16} className="z-40">
+          <Popover.Popup className="panel shell-overlay max-h-[var(--available-height)] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto p-2">
             <Popover.Title className={cn("flex items-center gap-2 px-3 pt-2 text-sm font-semibold", !user && "sr-only")}>
               <span className="min-w-0 wrap-anywhere">{name}</span>{badge}
             </Popover.Title>

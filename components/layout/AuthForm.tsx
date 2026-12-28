@@ -18,7 +18,7 @@ type AuthFormProps = {
 
 type FormError = { message: string; field?: string };
 const networkError = "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.";
-const inputClass = "h-11 w-full rounded-xl border border-input bg-background px-3 text-base aria-invalid:border-destructive";
+const inputClass = "field bg-background";
 
 function authMessage(error?: string | string[]) {
   switch (error) {
@@ -215,7 +215,7 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
               autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 8 : undefined}
               autoCapitalize="none" spellCheck={false} />
             <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-controls={`${id}-password`}
-              className="icon-button absolute top-1 right-1" disabled={busy} onClick={() => setShowPassword(!showPassword)}>
+              className="icon-button absolute top-1/2 right-0.5 -translate-y-1/2" disabled={busy} onClick={() => setShowPassword(!showPassword)}>
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>
           </div>

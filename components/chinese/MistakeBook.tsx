@@ -79,7 +79,7 @@ function Note({ note }: { note: MistakeView }) {
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex justify-end gap-3">
             <button className="rounded-xl border px-4" onClick={() => setConfirm(false)}>Hủy</button>
-            <button className="action" disabled={busy} onClick={() => update(true)}>Xác nhận xóa</button>
+            <button className="action action-danger" disabled={busy} onClick={() => update(true)}>Xác nhận xóa</button>
           </div>
         </DialogContent>
       </Dialog>
