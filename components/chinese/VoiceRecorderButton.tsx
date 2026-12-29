@@ -1,10 +1,11 @@
 "use client";
 
 import { Mic, MicOff, Square } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { claimAudio } from "@/lib/audio";
 import { matchShadowing, type ShadowingResult } from "@/lib/shadowing";
 import { cn } from "@/lib/utils";
 
@@ -67,23 +68,38 @@ export function VoiceRecorderButton(props: VoiceRecorderButtonProps) {
 function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonProps) {
   const SpeechRecognition = useSyncExternalStore(subscribe, getRecognition, () => undefined);
   const active = useRef<Recognition | null>(null);
+  const release = useRef<(() => void) | null>(null);
   const [phase, setPhase] = useState<"idle" | "listening" | "stopping">("idle");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<ShadowingResult>();
 
+  function reset() {
+    release.current?.();
+    release.current = null;
+    cancel(active.current);
+    active.current = null;
+  }
+
+  function interrupt() {
+    reset();
+    setPhase("idle");
+    setText("");
+  }
+
+  const stopWhenHidden = useEffectEvent(() => {
+    if (document.hidden && active.current) interrupt();
+  });
   useEffect(() => {
+    document.addEventListener("visibilitychange", stopWhenHidden);
     return () => {
-      cancel(active.current);
-      active.current = null;
+      document.removeEventListener("visibilitychange", stopWhenHidden);
+      reset();
     };
   }, []);
 
   function fail(reason: string) {
-    cancel(active.current);
-    active.current = null;
-    setPhase("idle");
-    setText("");
+    interrupt();
     setError(errors[reason] ?? "Không thể nhận dạng giọng nói. Bạn hãy thử lại.");
   }
 
@@ -123,6 +139,7 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
       recognition.onend = () => {
         if (active.current !== recognition) return;
         active.current = null;
+        reset();
         if (!finalText) return fail("no-speech");
         setPhase("idle");
         setText(finalText);
@@ -131,6 +148,7 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
         onTranscript?.(finalText);
         if (match) onResult?.(match);
       };
+      release.current = claimAudio(interrupt);
       setPhase("listening");
       recognition.start();
     } catch (cause) {
@@ -138,6 +156,7 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
     }
   }
 
+  const statuses = new Set(result?.characters.map((character) => character.status));
   const listening = phase === "listening";
   const Icon = !SpeechRecognition ? MicOff : listening ? Square : Mic;
   const startLabel = targetText ? "Đọc theo" : "Bắt đầu nói";
@@ -148,7 +167,7 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
       disabled={!SpeechRecognition || phase === "stopping"}
       onClick={toggle}
       className={cn(
-        "h-10 gap-2 rounded-xl px-3.5 text-sm hover:bg-primary-hover",
+        "min-h-11 gap-2 rounded-xl px-3.5 text-sm hover:bg-primary-hover",
         listening && "bg-primary-soft text-brand hover:bg-primary-soft",
         !SpeechRecognition && "bg-muted text-muted-foreground disabled:opacity-100",
       )}
@@ -188,9 +207,9 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
         </span>
       </span>
       {result && (
-        <span role="status" className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
+        <span role="status" className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-3 py-2">
           <span className="text-muted-foreground">
-            Khớp <strong className="font-mono font-medium text-foreground tabular-nums">{result.score}%</strong>
+            Khớp <strong className="font-mono font-semibold text-foreground tabular-nums">{result.score}%</strong> với câu mẫu
           </span>
           <span className="min-w-0 font-zh-sans text-xl leading-relaxed wrap-anywhere">
             {result.characters.map(({ expected, actual, status }, index) => (
@@ -211,6 +230,11 @@ function Recorder({ targetText, onTranscript, onResult }: VoiceRecorderButtonPro
                 <span lang="zh-CN">{expected || actual}</span>
               </span>
             ))}
+          </span>
+          <span aria-hidden className="flex w-full flex-wrap gap-x-3 text-xs leading-6 text-muted-foreground underline-offset-4 empty:hidden">
+            {statuses.has("wrong") && <span className="underline">Cần đọc lại</span>}
+            {statuses.has("missing") && <span className="underline decoration-dashed">Thiếu chữ</span>}
+            {statuses.has("extra") && <span className="line-through">Thừa chữ</span>}
           </span>
         </span>
       )}

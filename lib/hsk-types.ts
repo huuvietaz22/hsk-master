@@ -45,4 +45,5 @@ export interface ReviewResult {
   card: CardSnapshot;
   clock: StudyClock;
   mastered: boolean;
+  xpDelta: number;
 }

@@ -22,7 +22,15 @@ interface Playback {
 const idle = { status: "idle", currentTime: 0, duration: 0, speech: false, canPause: true } as const;
 let stopActive: (() => void) | undefined;
 
-/** Thanh phát và các nút nghe từ đều dùng chung một lượt phát tại mỗi thời điểm. */
+/** Chỉ một nguồn âm thanh hoặc micro hoạt động, để không chấm nhầm giọng mẫu. */
+export function claimAudio(stop: () => void) {
+  if (stopActive !== stop) {
+    stopActive?.();
+    stopActive = stop;
+  }
+  return () => { if (stopActive === stop) stopActive = undefined; };
+}
+
 export function createChineseAudioPlayer({
   audioUrl, text, voice = "female", rate = 1,
 }: ChineseAudioOptions) {
@@ -147,10 +155,7 @@ export function createChineseAudioPlayer({
 
   async function play(): Promise<boolean> {
     if (typeof window === "undefined") return false;
-    if (stopActive !== stop) {
-      stopActive?.();
-      stopActive = stop;
-    }
+    claimAudio(stop);
     if (speech) {
       try {
         window.speechSynthesis.resume();

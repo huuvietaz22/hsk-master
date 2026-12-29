@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { initialCard, isMastered, scheduleReview, studyTime, toSnapshot } from "@/lib/srs";
 import { dateKey } from "@/lib/study-log";
 import type { ReviewResult } from "@/lib/hsk-types";
+import { reviewXpDelta } from "@/lib/xp-rates";
 
 const positiveId = z.int().positive();
 const input = z.strictObject({
@@ -66,8 +67,10 @@ export async function POST(request: Request) {
         create: { userId, dateKey: day, cardsReviewed: 1, minutesStudied: time.minutes, unitsCompleted: 0 },
         update: { cardsReviewed: { increment: 1 }, minutesStudied: { increment: time.minutes } },
       });
+      const mastered = isMastered(next);
       return {
-        card: toSnapshot({ ...current, ...next }), clock: time.clock, mastered: isMastered(next),
+        card: toSnapshot({ ...current, ...next }), clock: time.clock, mastered,
+        xpDelta: reviewXpDelta(isMastered(current), mastered),
       } satisfies ReviewResult;
     }));
     if (result === "inactive") return Response.json({ error: "Tài khoản không còn hoạt động." }, { status: 403 });

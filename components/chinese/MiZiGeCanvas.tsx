@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useAnimate } from "framer-motion";
+import { useMotionReduced } from "@/components/motion/MotionProvider";
 import type { CharacterJson, default as HanziWriter } from "hanzi-writer";
 import { Eraser, Eye, EyeOff, PencilLine, Play, RotateCw } from "lucide-react";
 
@@ -78,7 +80,16 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
   const writerRef = useRef<HanziWriter | null>(null);
   const [mode, setMode] = useState<Mode>("loading");
   const [outline, setOutline] = useState(true);
-  const [hint, setHint] = useState("");
+  const [hint, setHint] = useState<{ message: string; mistake: boolean } | null>(null);
+  const [pad, animate] = useAnimate<HTMLDivElement>();
+  const reduced = useMotionReduced();
+  const mistaken = mode === "writing" && hint?.mistake;
+
+  useEffect(() => {
+    if (!mistaken || reduced || !pad.current) return;
+    const shake = animate(pad.current, { x: [0, -3, 3, -2, 0] }, { duration: 0.22, ease: "easeOut" });
+    return () => shake.complete();
+  }, [animate, hint, mistaken, pad, reduced]);
 
   useEffect(() => {
     const element = host.current;
@@ -125,7 +136,7 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
       }
 
       writer.cancelQuiz();
-      setHint("");
+      setHint(null);
       if (action === "play") {
         setMode("playing");
         const result = await writer.animateCharacter();
@@ -133,8 +144,8 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
       } else if (action === "write") {
         setMode("writing");
         await writer.quiz({
-          onMistake: ({ strokeNum }) => setHint(`Viết lại nét thứ ${strokeNum + 1}.`),
-          onCorrectStroke: ({ strokesRemaining }) => setHint(`Còn ${strokesRemaining} nét.`),
+          onMistake: ({ strokeNum }) => setHint({ message: `Viết lại nét thứ ${strokeNum + 1}.`, mistake: true }),
+          onCorrectStroke: ({ strokesRemaining }) => setHint({ message: `Còn ${strokesRemaining} nét.`, mistake: false }),
           onComplete: () => setMode("complete"),
         });
       } else {
@@ -151,16 +162,20 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
   const OutlineIcon = outline ? EyeOff : Eye;
 
   return (
-    <div className="mx-auto w-full max-w-[280px] space-y-3">
-      <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-[var(--bg-paper)] select-none">
+    <div className="mx-auto w-full max-w-[22rem] space-y-4">
+      <div ref={pad} className={cn("relative mx-auto aspect-square w-full max-w-[280px] rounded-2xl border bg-card select-none",
+        mistaken ? "border-destructive" : mode === "complete" ? "border-progress" : "border-control-border")}>
+        {mode === "complete" && <motion.span aria-hidden className="pointer-events-none absolute -inset-0.5 rounded-2xl border-2 border-progress shadow-[0_0_16px_var(--progress-ink)]"
+          initial={reduced ? false : { opacity: 0 }} animate={{ opacity: reduced ? 0.45 : [0, 0.75, 0.35] }}
+          transition={{ duration: reduced ? 0 : 0.42, ease: "easeOut" }} />}
         <svg
           aria-hidden="true"
           viewBox="0 0 280 280"
-          className="pointer-events-none absolute inset-0 size-full stroke-muted-foreground/35"
-          strokeDasharray="4 5"
-          strokeWidth="1"
+          className="pointer-events-none absolute inset-0 size-full overflow-hidden rounded-2xl stroke-control-border"
+          strokeDasharray="5 5" strokeWidth="1.25" fill="none"
         >
-          <path d="M0 0L280 280M0 280L280 0M140 0V280M0 140H280" />
+          <path opacity=".45" d="M0 0L280 280M0 280L280 0" />
+          <path opacity=".72" d="M140 0V280M0 140H280" />
         </svg>
         {/* Ba lớp SVG của Hanzi Writer: nét mờ, mực, gợi ý. CSS đổi màu mà không đặt lại bài viết. */}
         <div
@@ -193,12 +208,12 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
       <div
         role="group"
         aria-label="Điều khiển luyện viết"
-        className="grid grid-cols-[1.35fr_1fr] gap-2 [&_button]:min-h-10 [&_button]:rounded-xl [&_button]:px-2 [&_button]:whitespace-normal [&_svg]:stroke-[1.7]"
+        className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-12 [&_button]:min-w-0 [&_button]:rounded-xl [&_button]:px-1.5 [&_button]:py-2 [&_button]:whitespace-normal"
       >
         <Button type="button" variant="outline" disabled={unavailable || mode === "playing"} onClick={() => run("play")}>
           <Play aria-hidden /> Xem nét mẫu
         </Button>
-        <Button type="button" className="hover:bg-primary-hover" disabled={unavailable} onClick={() => run("write")}>
+        <Button type="button" variant="cta" disabled={unavailable} onClick={() => run("write")}>
           <PencilLine aria-hidden /> Tự viết
         </Button>
         <Button type="button" variant="ghost" disabled={unavailable} onClick={() => run("outline")}>
@@ -208,9 +223,10 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
           <Eraser aria-hidden /> Xóa
         </Button>
       </div>
-      <p role="status" className={cn("min-h-5 text-center text-sm", mode === "complete" ? "text-success" : "text-muted-foreground")}>
+      <p role="status" className={cn("min-h-6 text-center text-sm font-medium", mode === "complete" ? "text-success-text" : mistaken ? "text-danger-text" : "text-muted-foreground")}>
+        {mode === "ready" && "Xem nét mẫu hoặc chọn Tự viết để bắt đầu."}
         {mode === "playing" && "Đang viết mẫu…"}
-        {mode === "writing" && (hint || "Viết nét đầu tiên vào ô.")}
+        {mode === "writing" && (hint?.message || "Viết nét đầu tiên vào ô.")}
         {mode === "complete" && "Bạn đã viết đúng thứ tự các nét!"}
       </p>
     </div>

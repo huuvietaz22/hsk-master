@@ -27,7 +27,7 @@ export function UnitSentence({
 
   return (
     <div className="min-w-0 wrap-anywhere">
-      <p lang="zh-CN" className="font-zh-sans text-[22px] leading-[2.8]">
+      <p lang="zh-CN" className={showPinyin ? "reading-zh leading-[2.6]" : "reading-zh"}>
         {words.length ? words.map((word, index) => (
           <RubyWord
             key={index}
@@ -41,7 +41,7 @@ export function UnitSentence({
       {showPinyin && sentence.py && !words.some((word) => word.pinyin) && (
         <p lang="zh-Latn" className="mt-2 text-sm leading-relaxed font-medium text-muted-foreground"><SentencePinyin text={sentence.py} colored={showToneColors} /></p>
       )}
-      {showTranslation && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{sentence.vi}</p>}
+      {showTranslation && <p className="mt-2 text-base leading-relaxed text-muted-foreground">{sentence.vi}</p>}
     </div>
   );
 }

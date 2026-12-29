@@ -6,7 +6,7 @@ import { Check, RotateCcw, X } from "lucide-react";
 import { ProgressFill } from "@/components/motion/ProgressFill";
 import { useMotionReduced } from "@/components/motion/MotionProvider";
 import { SentencePinyin } from "@/components/chinese/Pinyin";
-import { ListenButton } from "./ListenButton";
+import { ListenButton } from "@/components/chinese/ListenButton";
 
 const choice = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-control-border bg-card px-3 text-sm font-medium text-brand hover:bg-primary-soft aria-pressed:border-brand aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 

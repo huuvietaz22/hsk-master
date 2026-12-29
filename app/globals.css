@@ -348,6 +348,33 @@
 .public-auth main > .panel { box-shadow: var(--deck-shadow); }
 .landing-section { scroll-margin-top: 1rem; }
 
+/* Tập trung: giữ nguyên cây component, ẩn các thanh không cần trong phiên học. */
+.app-shell[data-study-focus="true"] {
+  --shell-offset: 0px;
+  --shell-clearance: 1rem;
+  padding: 0;
+}
+.app-shell[data-study-focus="true"] > :is(aside, .shell-bar, nav),
+.app-shell[data-study-focus="true"] .study-context { display: none; }
+.app-shell[data-study-focus="true"] .shell-main { max-width: 56rem; }
+.app-shell[data-study-focus="true"] [data-slot="audio-player"] { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+@media (width < 375px) {
+  html:has([data-slot="audio-player"]) { scroll-padding-bottom: calc(var(--mobile-nav-space) + 8rem); }
+  .shell-main:has([data-slot="audio-player"]) { padding-bottom: calc(var(--mobile-nav-space) + 8rem); }
+}
+.reading-copy .reading-zh > button { min-height: 2.75rem; scroll-margin-block: 6rem; }
+.study-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--control-border);
+  border-bottom-width: 2px;
+  background: var(--bg-surface);
+  border-radius: .45rem;
+  font: 500 .75rem/1.5 var(--font-jetbrains), monospace;
+  padding: .125rem .45rem;
+}
+
 /* Giữ viền focus khi dùng bàn phím, kể cả với thành phần bỏ viền mặc định. */
 :where(a, button, summary, input, textarea, select, [role="switch"], [role="tab"]):focus-visible {
   outline: 2px solid var(--brand);

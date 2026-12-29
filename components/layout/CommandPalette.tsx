@@ -14,11 +14,15 @@ const icons = { vocab: Languages, unit: BookOpen, office: BriefcaseBusiness };
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const shortcutOrigin = useRef<HTMLElement | null>(null);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.ctrlKey === event.metaKey || event.key.toLowerCase() !== "k") return;
       if (blocksStudyShortcut(event) || dialogIsOpen()) return;
       event.preventDefault();
+      // Ctrl+K có thể được gọi từ một thẻ đang ôn, kể cả khi thanh đầu trang bị ẩn.
+      shortcutOrigin.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement : document.getElementById("noi-dung");
       setOpen(true);
     }
     window.addEventListener("keydown", shortcut);
@@ -32,7 +36,11 @@ export function CommandPalette() {
         <Search size={18} aria-hidden /><span className="hidden sm:inline">Tìm kiếm<span className="hidden xl:inline"> từ vựng, bài học</span>…</span>
         <kbd className="ml-auto hidden rounded-md border bg-card px-1.5 py-0.5 font-mono text-xs lg:block">Ctrl K</kbd>
       </DialogTrigger>
-      <DialogContent finalFocus={trigger} className="top-[12dvh] max-h-[76dvh] origin-top translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent finalFocus={() => {
+        const origin = shortcutOrigin.current;
+        shortcutOrigin.current = null;
+        return origin?.isConnected ? origin : trigger.current;
+      }} className="top-[12dvh] max-h-[76dvh] origin-top translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogTitle className="sr-only">Tìm kiếm nhanh</DialogTitle>
         <DialogDescription className="sr-only">Dùng phím mũi tên để chọn, Enter để mở kết quả.</DialogDescription>
         <SearchBox close={() => setOpen(false)} />

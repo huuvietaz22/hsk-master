@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowRight, LoaderCircle, RotateCcw, Volume2 } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ArrowRight, CircleCheck, CircleX, RotateCcw } from "lucide-react";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { Switch } from "@/components/ui/switch";
-import { createChineseAudioPlayer } from "@/lib/audio";
+import { ListenButton } from "./ListenButton";
 import type { HskWord } from "@/lib/hsk-types";
 import { gradePinyin } from "@/lib/pinyin";
 import { RubyWord } from "./RubyWord";
@@ -12,23 +12,6 @@ import { StudyLoginLink, useStudyUserId } from "./StudyAccess";
 
 type Grade = ReturnType<typeof gradePinyin>;
 type Feedback = Grade & { saving?: boolean; error?: string };
-
-function Pronunciation({ hanzi, audioUrl }: Pick<HskWord, "hanzi" | "audioUrl">) {
-  const player = useMemo(() => createChineseAudioPlayer({ text: hanzi, audioUrl }), [hanzi, audioUrl]);
-  const status = useSyncExternalStore(player.subscribe, () => player.getSnapshot().status, () => "idle");
-  useEffect(() => player.stop, [player]);
-
-  return (
-    <div className="mt-3">
-      <button type="button" className="icon-button size-11 rounded-full bg-primary-soft text-brand hover:text-brand"
-        aria-label="Nghe phát âm" title="Nghe phát âm" onClick={() => { player.stop(); void player.play(); }}>
-        {status === "loading" ? <LoaderCircle aria-hidden size={20} className="motion-safe:animate-spin" />
-          : <Volume2 aria-hidden size={20} />}
-      </button>
-      {status === "error" && <p role="alert" className="mt-2 text-sm text-destructive">Không phát được âm thanh. Hãy thử nghe lại.</p>}
-    </div>
-  );
-}
 
 export function PinyinPractice({ words }: { words: HskWord[] }) {
   const { settings } = useTheme();
@@ -97,14 +80,14 @@ export function PinyinPractice({ words }: { words: HskWord[] }) {
     <section aria-label="Luyện gõ Pinyin" className="panel mx-auto max-w-2xl p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
         <p className="text-muted-foreground tabular-nums">Từ {index + 1} / {words.length} · Đúng {correctCount}</p>
-        <label className="flex min-h-9 items-center gap-2">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
           <Switch aria-label="Kèm số thanh" checked={withTones} onCheckedChange={setWithTones} disabled={!!feedback} />
           Kèm số thanh
         </label>
       </div>
       <div className="my-7 text-center">
         <h3 aria-live="polite" className="section-title text-xl text-balance wrap-anywhere sm:text-2xl">{word.meaningVi}</h3>
-        <Pronunciation hanzi={word.hanzi} audioUrl={word.audioUrl} />
+        <div className="mt-3"><ListenButton text={word.hanzi} audioUrl={word.audioUrl} subject={`Từ ${index + 1}`} /></div>
       </div>
       <form className="mx-auto max-w-md space-y-4" onSubmit={(event) => {
         event.preventDefault();
@@ -126,7 +109,10 @@ export function PinyinPractice({ words }: { words: HskWord[] }) {
         </div>
         <div role="status" aria-atomic="true">
           {feedback && <div className="space-y-2 rounded-xl bg-muted p-4 text-center text-sm">
-            <p className="font-semibold">{feedback.correct ? "Chính xác!" : "Chưa đúng."}</p>
+            <p className="flex items-center justify-center gap-2 font-semibold">
+              {feedback.correct ? <><CircleCheck aria-hidden size={18} className="text-success-text" /> Chính xác!</>
+                : <><CircleX aria-hidden size={18} className="text-danger-text" /> Chưa đúng.</>}
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <RubyWord text={word.hanzi} pinyin={word.pinyin} toneNumbers={word.toneNumbers} showToneColors={settings.showToneColors} />
               <p>Đáp án: <span lang="zh-Latn" className="font-mono text-base wrap-anywhere">{feedback.correctAnswer}</span></p>

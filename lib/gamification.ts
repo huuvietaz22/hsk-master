@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { State } from "ts-fsrs";
 import { vietnamDateKey } from "./ai-quota";
 import { prisma } from "./prisma";
+import { xpRates } from "./xp-rates";
 
-export const xpRates = { review: 5, unit: 20, exam: 50, mastered: 10 } as const;
+export { xpRates };
 const dayMs = 86_400_000;
 
 /** Các ngày lịch ở Việt Nam, tăng dần và bao gồm ngày hiện tại. */

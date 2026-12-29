@@ -3,6 +3,8 @@ import { test } from "node:test";
 import type { SrsCard } from "@prisma/client";
 import { Rating, State } from "ts-fsrs";
 import { gradePinyin } from "../lib/pinyin";
+import { reviewXpDelta, xpRates } from "../lib/xp-rates";
+import { claimAudio } from "../lib/audio";
 import { parseReading } from "../lib/hsk-text";
 import { initialCard, isMastered, scheduleReview, studyTime, studyWord } from "../lib/srs";
 import { unit1 } from "../prisma/seed-data/unit-1";
@@ -33,6 +35,28 @@ test("Lịch xem trước trùng lịch đã chấm sau khi khôi phục từng 
   }
   assert.equal(stored.state, State.Review);
   assert.equal(stored.lapses, 1);
+});
+
+test("XP của phiên ôn chỉ tính phần thay đổi số thẻ đang thuộc", () => {
+  assert.equal(reviewXpDelta(false, false), xpRates.review);
+  assert.equal(reviewXpDelta(false, true), xpRates.review + xpRates.mastered);
+  assert.equal(reviewXpDelta(true, true), xpRates.review);
+  assert.equal(reviewXpDelta(true, false), xpRates.review - xpRates.mastered);
+});
+
+test("Đọc theo dừng giọng mẫu, phát lại tắt micro và bỏ qua sự kiện cũ", () => {
+  const stops: string[] = [];
+  const sample = () => stops.push("mẫu");
+  const releaseSample = claimAudio(sample);
+  claimAudio(sample);
+  const releaseMic = claimAudio(() => stops.push("micro"));
+  assert.deepEqual(stops, ["mẫu"]);
+  releaseSample();
+  const releaseReplay = claimAudio(sample);
+  releaseMic();
+  releaseReplay();
+  claimAudio(() => stops.push("kế tiếp"))();
+  assert.deepEqual(stops, ["mẫu", "micro"]);
 });
 
 test("Cộng dồn phút học theo ngày, không làm tròn riêng từng thẻ", () => {

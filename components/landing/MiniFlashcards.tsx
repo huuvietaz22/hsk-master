@@ -7,7 +7,7 @@ import { FlipCard } from "@/components/motion/FlipCard";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { useMotionReduced } from "@/components/motion/MotionProvider";
 import { motion } from "framer-motion";
-import { ListenButton } from "./ListenButton";
+import { ListenButton } from "@/components/chinese/ListenButton";
 import { sampleWords } from "./samples";
 
 export function MiniFlashcards({ audio }: { audio: Record<string, string | null> }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { motion } from "framer-motion";
 import { useMotionReduced } from "./MotionProvider";
 import { cn } from "@/lib/utils";
@@ -13,13 +13,14 @@ interface FlipCardProps {
   disabled?: boolean;
   faceClassName?: string;
   spring?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
 /** Hai mặt chỉ chứa nội dung. Đặt nút nghe và chấm điểm bên ngoài nút lật. */
-export function FlipCard({ front, back, flipped, onFlip, disabled, faceClassName, spring = false }: FlipCardProps) {
+export function FlipCard({ front, back, flipped, onFlip, disabled, faceClassName, spring = false, buttonRef }: FlipCardProps) {
   const reduced = useMotionReduced();
   return (
-    <button type="button" aria-pressed={flipped} disabled={disabled} onClick={onFlip}
+    <button ref={buttonRef} type="button" aria-keyshortcuts="Space Enter" aria-pressed={flipped} disabled={disabled} onClick={onFlip}
       className="block w-full rounded-3xl text-center [perspective:1100px]">
       <span className="sr-only">{flipped ? "Lật về mặt chữ" : "Lật thẻ xem nghĩa"}</span>
       <motion.span initial={false} animate={{ rotateY: flipped && !reduced ? 180 : 0 }}

@@ -17,10 +17,27 @@ function subscribe(update: () => void) {
   return () => { window.removeEventListener("storage", update); window.removeEventListener("pageshow", update); };
 }
 
-export function ContinueLesson({ units, target }: { units: UnitProgress[]; target: number }) {
+type LessonProps = { units: UnitProgress[]; target: number };
+
+function useNextLesson({ units, target }: LessonProps) {
   const userId = useStudyUserId();
   const recent = useSyncExternalStore(subscribe, () => userId ? getRecent(userId) : null, () => null);
-  const unit = continueUnit(units, target, recent);
+  return { userId, unit: continueUnit(units, target, recent) };
+}
+
+export function NextLessonLink(props: LessonProps) {
+  const { userId, unit } = useNextLesson(props);
+  if (!unit) return null;
+  const label = unit.completed ? "Ôn lại bài" : userId ? "Tiếp tục bài" : "Học thử bài";
+  return (
+    <Link href={`/hsk/${encodeURIComponent(unit.slug)}`} className="action btn-3d max-sm:w-full">
+      {label} {unit.orderIndex}<ArrowRight size={17} aria-hidden />
+    </Link>
+  );
+}
+
+export function ContinueLesson(props: LessonProps) {
+  const { userId, unit } = useNextLesson(props);
   return (
     <div className="relative max-w-[88%] sm:max-w-[72%]">
       <h2 className="text-xs font-semibold tracking-widest text-brand uppercase">{userId ? "Tiếp tục học hôm nay" : "Bắt đầu học HSK"}</h2>

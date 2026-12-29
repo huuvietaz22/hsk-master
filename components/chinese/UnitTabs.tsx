@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { BookOpen, BookText, ChevronLeft, ChevronRight, Layers, LibraryBig, Volume2 } from "lucide-react";
+import { BookOpen, BookText, CheckCircle2, ChevronLeft, ChevronRight, Layers, LibraryBig } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/components/layout/ThemeProvider";
-import { playChineseAudio } from "@/lib/audio";
+import { ListenButton } from "./ListenButton";
+import { useMotionReduced } from "@/components/motion/MotionProvider";
 import type { HskWord, UnitDetail } from "@/lib/hsk-types";
 import { useLookup } from "./LookupProvider";
 import { SaveCard } from "./LookupDrawer";
@@ -25,28 +26,22 @@ const sections = [
 function VocabularyGrid({ words, canSave }: { words: HskWord[]; canSave: boolean }) {
   const { openLookup } = useLookup();
   const { settings } = useTheme();
-  const [failed, setFailed] = useState<string>();
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
       {words.map((word) => (
         <li key={word.id} className="panel flex flex-col p-5">
           <div className="flex items-center justify-between gap-2">
             <RubyWord text={word.hanzi} pinyin={word.pinyin} toneNumbers={word.toneNumbers}
               showPinyin={settings.showPinyin} showToneColors={settings.showToneColors} className="min-h-16 text-[32px] font-medium" />
-            <button type="button" aria-label={`Nghe ${word.hanzi}`} className="icon-button rounded-full bg-muted text-foreground hover:bg-primary-soft hover:text-brand"
-              onClick={async () => {
-                const ok = await playChineseAudio({ text: word.hanzi, audioUrl: word.audioUrl });
-                setFailed(ok ? undefined : word.hanzi);
-              }}><Volume2 size={18} /></button>
+            <ListenButton text={word.hanzi} audioUrl={word.audioUrl} compact />
           </div>
-          {failed === word.hanzi && <p role="alert" className="text-xs text-destructive">Không phát được. Hãy thử lại.</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold tracking-wide text-brand uppercase">{word.hanViet}</span>
-            {canSave && word.mastered && <span className="text-muted-foreground">Đã thuộc</span>}
+            {canSave && word.mastered && <span className="inline-flex items-center gap-1 text-success-text"><CheckCircle2 size={14} aria-hidden />Đã thuộc</span>}
           </div>
-          <p className="mt-1.5 mb-5 flex-1 leading-relaxed">{word.meaningVi}</p>
+          <p className="mt-1.5 mb-5 flex-1 text-base leading-relaxed wrap-anywhere">{word.meaningVi}</p>
           <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-3">
-            <button className="flex h-9 items-center gap-1 text-[13px] text-muted-foreground hover:text-brand" onClick={() => openLookup(word.hanzi)}>
+            <button className="study-link min-h-11" onClick={() => openLookup(word.hanzi)}>
               Chi tiết <ChevronRight size={14} />
             </button>
             {canSave && <SaveCard compact hanzi={word.hanzi} inSrs={!!word.srsCard} />}
@@ -79,10 +74,10 @@ function Practice({ words }: { words: HskWord[] }) {
   const [mode, setMode] = useState("cards");
   return (
     <Tabs value={mode} onValueChange={setMode} className="gap-5">
-      <TabsList aria-label="Chế độ luyện tập" className="mx-auto w-full max-w-md rounded-xl group-data-horizontal/tabs:h-11">
-        <TabsTrigger value="cards" className="rounded-lg text-xs sm:text-sm">Thẻ SRS</TabsTrigger>
-        <TabsTrigger value="write" className="rounded-lg text-xs sm:text-sm">Tập viết</TabsTrigger>
-        <TabsTrigger value="type" className="rounded-lg text-xs sm:text-sm">Gõ Pinyin</TabsTrigger>
+      <TabsList aria-label="Chế độ luyện tập" className="mx-auto w-full max-w-md rounded-2xl group-data-horizontal/tabs:h-[3.25rem]">
+        <TabsTrigger value="cards" className="rounded-xl px-1 text-sm data-active:font-semibold">Thẻ SRS</TabsTrigger>
+        <TabsTrigger value="write" className="rounded-xl px-1 text-sm data-active:font-semibold">Tập viết</TabsTrigger>
+        <TabsTrigger value="type" className="rounded-xl px-1 text-sm data-active:font-semibold">Gõ Pinyin</TabsTrigger>
       </TabsList>
       <TabsContent value="cards"><FlashcardDeck words={words} scope="unit" active={mode === "cards"} /></TabsContent>
       <TabsContent value="write"><WritingPractice words={words} /></TabsContent>
@@ -93,6 +88,14 @@ function Practice({ words }: { words: HskWord[] }) {
 
 export function UnitTabs({ unit }: { unit: UnitDetail }) {
   const [tab, setTab] = useState(0);
+  const tabList = useRef<HTMLDivElement>(null);
+  const reduced = useMotionReduced();
+  useEffect(() => {
+    // Trên điện thoại, đưa phần vừa mở lên dưới thanh điều hướng, không cuộn khi tải bài.
+    if (tab !== 0 && window.matchMedia("(width < 40rem)").matches) {
+      tabList.current?.scrollIntoView({ block: "start" });
+    }
+  }, [tab]);
   const userId = useStudyUserId();
   useEffect(() => {
     if (!userId) return;
@@ -100,15 +103,15 @@ export function UnitTabs({ unit }: { unit: UnitDetail }) {
   }, [unit.slug, userId]);
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-6">
-      <TabsList variant="line" aria-label="Nội dung bài học" className="w-full justify-start border-b p-0 group-data-horizontal/tabs:h-12 sm:gap-4">
+      <TabsList ref={tabList} variant="line" aria-label="Nội dung bài học" className="w-full justify-start border-b p-0 group-data-horizontal/tabs:h-12 sm:gap-4">
         {sections.map(({ label, icon: Icon }, i) => (
-          <TabsTrigger key={label} value={i} className="min-w-0 rounded-none px-0 text-xs after:hidden min-[390px]:text-[13px] sm:flex-none sm:px-2 sm:text-sm lg:px-4">
+          <TabsTrigger key={label} value={i} className="min-h-11 min-w-0 rounded-none px-0 text-sm whitespace-normal after:hidden data-active:font-semibold sm:flex-none sm:px-2 lg:px-4">
             <Icon className="hidden sm:block" />{label}
-            {tab === i && <motion.span layoutId="unit-tab" className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-primary" transition={{ duration: 0.2 }} />}
+            {tab === i && <motion.span layoutId="unit-tab" className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-primary" transition={{ duration: reduced ? 0 : 0.22, ease: "easeOut" }} />}
           </TabsTrigger>
         ))}
       </TabsList>
-      <motion.div key={`${userId ?? "guest"}:${tab}`} initial={{ opacity: 0.6, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+      <motion.div key={`${userId ?? "guest"}:${tab}`} className="min-w-0" initial={reduced ? false : { opacity: 0.65 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.18 }}>
         <TabsContent value={0}>
           {userId === null && <p className="mb-4 text-sm text-muted-foreground">
             <StudyLoginLink>Đăng nhập</StudyLoginLink> để lưu từ vào SRS và theo dõi tiến độ.
