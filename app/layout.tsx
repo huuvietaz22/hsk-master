@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Be_Vietnam_Pro, JetBrains_Mono, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
 };
 
 async function AccountLayout({ children }: { children: ReactNode }) {
+  await connection();
   const session = await getCurrentSession();
   const user = session?.user;
   const clientSession = session && user ? {

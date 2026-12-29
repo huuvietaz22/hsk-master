@@ -262,7 +262,46 @@
   .shell-nav:not([aria-current]) { @apply text-muted-foreground hover:bg-muted hover:text-foreground; }
   .shell-overlay { box-shadow: var(--overlay-shadow); }
   .landing-container { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
-  .landing-hero { background: radial-gradient(ellipse 54% 80% at 78% 45%, var(--hero-glow), transparent 93%), var(--bg-canvas); }
+  .landing-hero { background: radial-gradient(ellipse 48% 84% at 78% 42%, var(--hero-glow), transparent 94%), var(--bg-canvas); }
+  .hero-aurora { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1; }
+  .hero-aurora::before, .hero-aurora::after { content: ""; position: absolute; inset: 0; }
+  .hero-aurora::before {
+    background:
+      radial-gradient(ellipse 27% 53% at 66% 43%, color-mix(in srgb, var(--cta) 12%, transparent), transparent),
+      radial-gradient(ellipse 28% 44% at 88% 60%, color-mix(in srgb, var(--brand-decoration) 22%, transparent), transparent);
+  }
+  .hero-aurora::after {
+    background: radial-gradient(circle, var(--brand-decoration) 1px, transparent 1.5px) 0 0 / 19px 19px;
+    mask-image: radial-gradient(ellipse 38% 55% at 78% 44%, black, transparent);
+    opacity: .48;
+  }
+  .hanzi-cell {
+    display: grid;
+    place-items: center;
+    width: clamp(6.2rem, 12vw, 8.25rem);
+    aspect-ratio: 1;
+    border: 1px solid var(--grid-ink);
+    border-radius: 1rem;
+    background:
+      linear-gradient(var(--grid-ink), var(--grid-ink)) center / 1px 100% no-repeat,
+      linear-gradient(var(--grid-ink), var(--grid-ink)) center / 100% 1px no-repeat,
+      linear-gradient(45deg, transparent 49.7%, var(--grid-ink) 50%, transparent 50.3%),
+      linear-gradient(-45deg, transparent 49.7%, var(--grid-ink) 50%, transparent 50.3%);
+  }
+  .hero-cta::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    opacity: 0; background: linear-gradient(115deg, transparent 10%, rgb(255 255 255 / 22%), transparent 75%);
+  }
+  .hero-cta:disabled::after { display: none; }
+  .vocab-viewport { overflow: clip; mask-image: linear-gradient(90deg, transparent, black 2%, black 98%, transparent); }
+  .vocab-track { display: flex; width: max-content; }
+  .auth-field { position: relative; }
+  .auth-field::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    border-radius: var(--radius-xl); box-shadow: 0 0 0 5px color-mix(in srgb, var(--brand) 18%, transparent); opacity: 0;
+  }
+  .auth-field:focus-within::before { opacity: 1; }
+  .auth-intro { background-image: radial-gradient(ellipse at 80% 30%, var(--deck-back), transparent 62%); }
   .landing-heading { @apply text-3xl font-bold tracking-tight text-balance sm:text-4xl; line-height: 1.25; }
   .landing-kicker { @apply text-xs font-semibold tracking-[.14em] text-brand uppercase; }
   .practice-grid {
@@ -271,8 +310,6 @@
     mask-image: radial-gradient(ellipse closest-side, black 15%, transparent 100%);
   }
   .trial-card { box-shadow: var(--deck-shadow); }
-  .trial-card-face { backface-visibility: hidden; grid-area: 1 / 1; }
-  .trial-card-face.is-back { transform: rotateY(180deg); }
   .podium-step {
     border: 1px solid color-mix(in srgb, var(--medal) 55%, var(--border-subtle));
     background: linear-gradient(to bottom, color-mix(in srgb, var(--medal) 26%, var(--bg-surface)), var(--bg-surface));
@@ -283,7 +320,6 @@
 }
 
 @layer utilities {
-  .trial-card-face:not(.is-back) [lang="zh-CN"] { @apply font-zh-serif; }
   .text-success:not(svg) { color: var(--text-success); }
   .text-warning:not(svg) { color: var(--text-warning); }
   .text-destructive:not(svg) { color: var(--text-danger); }
@@ -308,7 +344,6 @@
 .app-shell[data-compact="true"] .wide-only { display: none; }
 .sidebar-surface { width: var(--sidebar-wide); transform: translateX(calc(var(--shell-offset) - var(--sidebar-wide))); }
 .public-auth main { min-height: calc(100dvh - 5rem); }
-.public-auth main > .panel > div:first-child:has(> a[href="/"]) { display: none; }
 .public-auth { background: radial-gradient(ellipse at 50% 25%, var(--hero-glow), transparent 68%); }
 .public-auth main > .panel { box-shadow: var(--deck-shadow); }
 .landing-section { scroll-margin-top: 1rem; }
@@ -322,6 +357,31 @@
 :where(.action, .action-secondary) { min-height: 48px; min-width: 44px; }
 @media (max-width: 47.999rem) {
   :where(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select):where(:not(.text-lg, .text-xl, .text-2xl, .font-zh-sans, .font-zh-serif)) { font-size: max(1rem, 16px); }
+}
+
+@keyframes hero-drift {
+  from { transform: translate3d(-3%, -2%, 0) scale(.98); opacity: .5; }
+  to { transform: translate3d(2%, 1%, 0) scale(1.02); opacity: 1; }
+}
+@keyframes vocab-loop { to { transform: translate3d(-50%, 0, 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-aurora::before { animation: hero-drift 4.5s ease-out both; }
+  .hero-cta::after, .auth-field::before { transition: opacity 180ms ease-out; }
+  .hero-cta > svg { transition: transform 180ms ease-out; }
+  .vocab-track { animation: vocab-loop 48s linear infinite paused; }
+  .vocab-track[data-running="true"] { animation-play-state: running; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .vocab-viewport:hover .vocab-track { animation-play-state: paused; }
+  .hero-cta:not(:disabled):hover::after { opacity: 1; }
+  .hero-cta:not(:disabled):hover > svg:not(.lucide-loader-circle) { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vocab-viewport { overflow: visible; mask-image: none; }
+  .vocab-track { width: 100%; }
+  .vocab-track ul:first-child { display: grid; width: 100%; padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+  .vocab-track ul[aria-hidden="true"] { display: none; }
+  .vocab-track li { width: auto; }
 }
 
 @keyframes shimmer {

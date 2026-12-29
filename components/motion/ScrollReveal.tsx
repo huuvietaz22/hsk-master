@@ -4,11 +4,11 @@ import { useEffect, type ReactNode } from "react";
 import { inView, stagger, useAnimate } from "framer-motion";
 import { useMotionReduced } from "./MotionProvider";
 
-type Props = { children: ReactNode; className?: string; delay?: number; staggerChildren?: number };
+type Props = { children: ReactNode; className?: string; delay?: number; staggerChildren?: number; as?: "div" | "h1"; id?: string };
 
 /** Đơn vị giây. Khi có stagger, chỉ animate các phần tử con trực tiếp, không thêm thẻ bọc. */
-export function ScrollReveal({ children, className, delay = 0, staggerChildren = 0 }: Props) {
-  const [scope, animate] = useAnimate<HTMLDivElement>();
+export function ScrollReveal({ children, className, delay = 0, staggerChildren = 0, as: Tag = "div", id }: Props) {
+  const [scope, animate] = useAnimate<HTMLDivElement | HTMLHeadingElement>();
   const reduced = useMotionReduced();
   useEffect(() => {
     const node = scope.current;
@@ -24,5 +24,5 @@ export function ScrollReveal({ children, className, delay = 0, staggerChildren =
     }, { margin: "0px 0px 16px 0px" });
     return () => { unobserve(); stop?.(); };
   }, [animate, delay, reduced, scope, staggerChildren]);
-  return <div ref={scope} className={className}>{children}</div>;
+  return <Tag ref={scope} id={id} className={className}>{children}</Tag>;
 }

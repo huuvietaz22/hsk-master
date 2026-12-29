@@ -1,9 +1,8 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 
-const ReducedMotion = createContext(true);
 const query = "(prefers-reduced-motion: reduce)";
 
 function subscribe(notify: () => void) {
@@ -12,16 +11,12 @@ function subscribe(notify: () => void) {
   return () => media.removeEventListener("change", notify);
 }
 
-/** Giữ nội dung SSR tĩnh và theo dõi thay đổi của hệ điều hành ngay trong phiên. */
+// Mỗi cây Suspense có thể hydrate ở thời điểm khác nhau. Lần render đầu của chính
+// component phải giống SSR, dù phần giao diện bên ngoài đã đọc cài đặt hệ điều hành.
 export function useMotionReduced() {
-  return useContext(ReducedMotion);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => true);
 }
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const reduced = useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => true);
-  return (
-    <MotionConfig reducedMotion="user">
-      <ReducedMotion.Provider value={reduced}>{children}</ReducedMotion.Provider>
-    </MotionConfig>
-  );
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }

@@ -3,11 +3,10 @@
 import { useEffect, useId, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { credentialsSchema, registrationSchema } from "@/lib/auth-validation";
-import { InkLandscape } from "./InkLandscape";
+import { AuthIntro } from "./AuthIntro";
 import { SignOutButton } from "./SignOutButton";
-import { ThemeButton } from "./ThemeProvider";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -18,7 +17,8 @@ type AuthFormProps = {
 
 type FormError = { message: string; field?: string };
 const networkError = "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.";
-const inputClass = "field bg-background";
+const inputClass = "field min-w-0 bg-background pl-11";
+const iconClass = "pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground group-focus-within:text-brand";
 
 function authMessage(error?: string | string[]) {
   switch (error) {
@@ -63,23 +63,15 @@ function GoogleIcon() {
 export function AuthForm({ banned, ...props }: AuthFormProps) {
   const id = useId();
   return (
-    <main id="noi-dung" className="grid min-h-dvh place-items-center px-4 py-8">
-      <section aria-labelledby={`${id}-title`} className="panel w-full max-w-md overflow-hidden">
-        <div className="relative flex min-h-24 items-center border-b bg-[var(--landscape-paper)] px-5 sm:min-h-28 sm:px-8">
-          <div className="absolute inset-y-0 right-0 w-1/2 [&>svg]:h-full"><InkLandscape /></div>
-          <Link href="/" className="relative flex items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight">
-            <span aria-hidden="true" lang="zh-CN" className="inline-grid size-10 place-items-center rounded-xl bg-primary font-zh-serif text-2xl leading-none text-primary-foreground">学</span>
-            HSK Master
-          </Link>
-          <div className="relative ml-auto rounded-xl bg-card/90"><ThemeButton compact /></div>
-        </div>
+    <main id="noi-dung" tabIndex={-1} className="flex min-w-0 items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+      <section aria-labelledby={`${id}-title`} className={`panel grid w-full min-w-0 overflow-hidden ${banned ? "max-w-md" : "max-w-lg lg:max-w-5xl lg:grid-cols-2"}`}>
         {banned ? (
           <div className="space-y-4 p-5 sm:p-8">
             <h1 id={`${id}-title`} className="page-title">Tài khoản bị khóa</h1>
             <p role="alert" className="text-sm leading-relaxed text-muted-foreground">{authMessage("Banned")}</p>
             <SignOutButton redirectTo={`/${props.mode}?${new URLSearchParams({ callbackUrl: props.redirectTo })}`} />
           </div>
-        ) : <AuthFields {...props} id={id} />}
+        ) : <><AuthFields {...props} id={id} /><AuthIntro /></>}
       </section>
     </main>
   );
@@ -187,10 +179,14 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
     };
   }
 
+  const alert = error && <p id={`${id}-error`} role="alert" className="flex items-start gap-2 text-sm leading-relaxed text-danger-text">
+    <CircleAlert size={17} aria-hidden className="mt-0.5 shrink-0" />{error.message}
+  </p>;
+
   return (
-    <div className="p-5 sm:p-8">
+    <div className="min-w-0 self-center p-5 sm:p-8 lg:p-10 xl:p-12">
       <h1 id={`${id}-title`} className="page-title">{title}</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground">
         {created ? "Đã tạo tài khoản. Hãy đăng nhập để tiếp tục." : registering
           ? "Lưu từ mới và theo dõi tiến độ học của bạn."
           : "Tiếp tục học và ôn lại những từ bạn đã lưu."}
@@ -200,17 +196,26 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
         {registering && (
           <div className="space-y-2">
             <label htmlFor={`${id}-name`} className="block text-sm font-medium">Họ và tên</label>
-            <input {...field("name")} type="text" autoComplete="name" maxLength={80} className={inputClass} />
+            <div className="auth-field group">
+              <UserRound aria-hidden size={18} className={iconClass} />
+              <input {...field("name")} type="text" autoComplete="name" maxLength={80} className={inputClass} />
+            </div>
+            {error?.field === "name" && alert}
           </div>
         )}
         <div className="space-y-2">
           <label htmlFor={`${id}-email`} className="block text-sm font-medium">Email</label>
-          <input {...field("email")} type="email" autoComplete={registering ? "email" : "username"}
-            spellCheck={false} autoCapitalize="none" className={inputClass} />
+          <div className="auth-field group">
+            <Mail aria-hidden size={18} className={iconClass} />
+            <input {...field("email")} type="email" autoComplete={registering ? "email" : "username"}
+              spellCheck={false} autoCapitalize="none" className={inputClass} />
+          </div>
+          {error?.field === "email" && alert}
         </div>
         <div className="space-y-2">
           <label htmlFor={`${id}-password`} className="block text-sm font-medium">Mật khẩu</label>
-          <div className="relative">
+          <div className="auth-field group">
+            <LockKeyhole aria-hidden size={18} className={iconClass} />
             <input {...field("password")} type={showPassword ? "text" : "password"} className={`${inputClass} pr-12`}
               autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 8 : undefined}
               autoCapitalize="none" spellCheck={false} />
@@ -219,11 +224,12 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>
           </div>
+          {error?.field === "password" && alert}
           {registering && <p id={`${id}-hint`} className="text-xs leading-relaxed text-muted-foreground">Ít nhất 8 ký tự, tối đa 72 byte.</p>}
         </div>
-        {error && <p id={`${id}-error`} role="alert" className="rounded-xl bg-primary-soft px-3 py-2.5 text-sm leading-relaxed text-destructive">{error.message}</p>}
-        <button type="submit" className="action w-full" disabled={busy}>
-          {pending === "credentials" ? <><LoaderCircle size={18} aria-hidden="true" className="animate-spin" />{pendingLabel}</> : title}
+        {!error?.field && alert}
+        <button type="submit" className="action btn-3d hero-cta w-full" disabled={busy} aria-busy={pending === "credentials"}>
+          {pending === "credentials" ? <><LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" />{pendingLabel}</> : <>{title}<ArrowRight aria-hidden size={18} /></>}
         </button>
       </form>
       {googleEnabled && (
@@ -231,9 +237,9 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
           <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex-1 border-t" />hoặc<span className="flex-1 border-t" />
           </div>
-          <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-input text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+          <button type="button" className="action-secondary w-full" aria-busy={pending === "google"}
             onClick={continueWithGoogle} disabled={busy}>
-            {pending === "google" ? <><LoaderCircle size={18} aria-hidden="true" className="animate-spin" />{pendingLabel}</>
+            {pending === "google" ? <><LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" />{pendingLabel}</>
               : <><GoogleIcon />Tiếp tục với Google</>}
           </button>
         </>
@@ -241,7 +247,7 @@ function AuthFields({ id, mode, redirectTo, initialError }: AuthFormProps & { id
       <span className="sr-only" role="status">{busy && pendingLabel}</span>
       {!created && <p className="mt-6 text-center text-sm text-muted-foreground">
         {registering ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
-        <Link className="study-link" href={{ pathname: registering ? "/login" : "/register", query: { callbackUrl: redirectTo } }}>
+        <Link className="study-link min-h-11" href={{ pathname: registering ? "/login" : "/register", query: { callbackUrl: redirectTo } }}>
           {registering ? "Đăng nhập" : "Đăng ký"}
         </Link>
       </p>}

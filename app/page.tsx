@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import {
   ArrowRight, BookOpenText, BriefcaseBusiness, CalendarDays, ChevronRight, ClipboardList,
   Flame, Layers, NotebookPen, Trophy, WandSparkles, Zap,
@@ -35,6 +36,7 @@ const shortcuts = [
 ];
 
 export default async function Home() {
+  await connection();
   const session = await getCurrentSession();
   if (session?.user.status !== "ACTIVE") return <LandingPage />;
   const { id: userId, name } = session.user;
