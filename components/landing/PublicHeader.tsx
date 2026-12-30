@@ -25,25 +25,25 @@ export function PublicHeader() {
           {sections.map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl hover:text-brand">{label}</Link>)}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-          <div className="hidden sm:flex sm:items-center sm:gap-1"><AmbientEffectToggle /><ThemeButton compact /></div>
+          <AmbientEffectToggle />
+          <div className="hidden sm:block"><ThemeButton compact /></div>
           <Link href="/login" className="hidden min-h-11 items-center rounded-xl px-3 text-sm font-medium hover:bg-muted sm:inline-flex">Đăng nhập</Link>
-          <Link href="/register" className="action btn-3d px-3 text-sm sm:px-4">Bắt đầu miễn phí</Link>
+          <Link href="/register" className="action btn-3d px-3 text-sm sm:px-4">
+            <span className="sm:hidden">Đăng ký</span><span className="hidden sm:inline">Bắt đầu miễn phí</span>
+          </Link>
           <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Trigger aria-label={open ? "Đóng trình đơn" : "Mở trình đơn"} className="icon-button lg:hidden">
               {open ? <X size={21} /> : <Menu size={21} />}
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Positioner align="end" sideOffset={12} collisionPadding={16} className="z-40">
+              <Popover.Positioner align="end" sideOffset={12} collisionPadding={16} className="z-50">
                 <Popover.Popup className="panel shell-overlay max-h-[var(--available-height)] w-64 max-w-[calc(100vw-2rem)] origin-top-right space-y-1 overflow-y-auto p-2">
                   <Popover.Title className="sr-only">Điều hướng</Popover.Title>
                   <nav className="flex flex-col text-sm font-medium" aria-label="Giới thiệu trên thiết bị di động">
                     {sections.map(({ href, label }) => <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 hover:bg-muted">{label}</Link>)}
                     <Link href="/login" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-brand hover:bg-muted sm:hidden">Đăng nhập</Link>
                   </nav>
-                  <div className="border-t pt-1 sm:hidden">
-                    <AmbientEffectToggle compact={false} />
-                    <ThemeButton compact={false} />
-                  </div>
+                  <div className="border-t pt-1 sm:hidden"><ThemeButton compact={false} /></div>
                 </Popover.Popup>
               </Popover.Positioner>
             </Popover.Portal>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useAmbientEffect, type AmbientMode } from "./AmbientEffectProvider";
 import { useMotionReduced } from "./MotionProvider";
@@ -8,18 +8,21 @@ import { useMotionReduced } from "./MotionProvider";
 // Tọa độ quanh gốc để phiến lá có thể nghiêng theo cả hai trục.
 const shapes = {
   bamboo: {
+    length: 43,
     outline: "M-19 6 Q-5 -9 21 -8 C6 -5 3 8 -19 6Z",
     fold: "M-19 6 Q1 2 21 -8 C6 -5 3 8 -19 6Z",
     veins: "M-22 7 Q-1 3 18 -7 M-10 4 L1 -4 M-5 3 L5 2",
     ink: "#227968", light: "#7FB497", vein: "#165947",
   },
   sakura: {
+    length: 24,
     outline: "M0 12 C-6 7 -14 -4 -6 -11 Q-3 -13 0 -8 Q4 -13 7 -10 C13 -4 8 7 0 12Z",
     fold: "M0 12 Q4 2 0 -8 Q4 -13 7 -10 C13 -4 8 7 0 12Z",
     veins: "M0 11 Q1 2 -3 -4 M1 8 Q5 3 6 -2",
     ink: "#E8889A", light: "#FFCCCD", vein: "#C66378",
   },
   maple: {
+    length: 33,
     outline: "M0 -17 L3 -9 6 -12 5 -3 12 -8 11 -3 16 -3 10 3 13 5 4 7 7 11 0 8 -7 11 -4 7 -13 5 -10 3 -16 -3 -11 -3 -12 -8 -5 -3 -6 -12 -3 -9Z",
     fold: "M0 -17 L3 -9 6 -12 5 -3 12 -8 11 -3 16 -3 10 3 13 5 4 7 7 11 0 8Z",
     veins: "M-2 16 Q1 7 0 -13 M0 6 L10 -5 M0 6 L-10 -5 M0 6 L9 4 M0 6 L-9 4",
@@ -40,6 +43,9 @@ function particle(index: number, count: number) {
 
 function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const reduced = useMotionReduced();
+  // Đổi tốc độ tại chỗ, không tạo lại lá khi cài đặt hệ điều hành thay đổi.
+  const speedFactor = useEffectEvent(() => reduced ? 0.5 : 1);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
@@ -59,7 +65,7 @@ function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = window.innerWidth < 768 ? 9 : 15;
+      const count = window.innerWidth < 768 ? 9 : 20;
       if (leaves.length !== count) leaves = Array.from({ length: count }, (_, i) => particle(i, count));
     }
 
@@ -68,7 +74,7 @@ function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
       frame = requestAnimationFrame(draw);
       // Giới hạn trên màn hình tần số cao, giữ vận tốc độc lập với số khung hình.
       if (now - last < 15) return;
-      const dt = Math.min((now - last) / 1000, 0.08);
+      const dt = Math.min((now - last) / 1000, 0.08) * speedFactor();
       last = now;
       time += dt;
       // Xóa mọi vị trí cũ trước khi vẽ để các lá giao nhau không bị cắt.
@@ -82,15 +88,17 @@ function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
         const wave = time * leaf.sway + leaf.phase;
         leaf.lastX = width * leaf.x + Math.sin(wave) * (12 + 23 * leaf.depth) + Math.sin(time * 0.24) * 16;
         leaf.lastY = leaf.y * (height + 80) - 40;
-        const size = 0.48 + 0.58 * leaf.depth;
+        const size = (14 + 10 * leaf.depth) / shape.length;
+        const tilt = 0.8 + 0.2 * Math.cos(wave * 1.7);
         ctx.save();
         ctx.translate(leaf.lastX, leaf.lastY);
         ctx.rotate(leaf.phase + time * leaf.spin + Math.sin(wave) * 0.58);
-        ctx.scale(size, size * (0.7 + 0.3 * Math.cos(wave * 1.7)));
-        ctx.globalAlpha = 0.33 + 0.47 * leaf.depth;
+        // Chỉ nghiêng theo chiều ngang của phiến lá để giữ chiều dài 14–24 px.
+        if (mode === "bamboo") ctx.scale(size, size * tilt);
+        else ctx.scale(size * tilt, size);
+        ctx.globalAlpha = 0.55 + 0.35 * leaf.depth;
         ctx.fillStyle = shape.ink;
         ctx.fill(outline);
-        ctx.globalAlpha *= 0.74;
         ctx.fillStyle = shape.light;
         ctx.fill(fold);
         ctx.strokeStyle = shape.vein;
@@ -117,13 +125,12 @@ function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
     };
   }, [mode]);
 
-  return <canvas ref={ref} aria-hidden="true" className="ambient-leaves pointer-events-none fixed inset-0 z-[1]" />;
+  return <canvas ref={ref} aria-hidden="true" className="ambient-leaves pointer-events-none fixed inset-0 z-40" />;
 }
 
 export function AmbientLeavesCanvas() {
   const path = usePathname();
   const { mode } = useAmbientEffect();
-  const reduced = useMotionReduced();
-  if (reduced || mode === "off" || path.startsWith("/exam")) return null;
+  if (mode === "off" || path.startsWith("/exam")) return null;
   return <Leaves mode={mode} />;
 }

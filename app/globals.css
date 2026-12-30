@@ -127,7 +127,7 @@
   --deck-mid: #F5DFD0;
   --hero-glow: #F5E5D2;
   --grid-ink: #E0CBB8;
-  --ambient-opacity: .54;
+  --ambient-opacity: 1;
   --scrim: rgb(36 25 19 / 36%);
   --panel-shadow: 0 4px 16px -8px rgb(78 50 31 / 14%);
   --overlay-shadow: 0 16px 48px -16px rgb(56 37 23 / 24%);
@@ -201,7 +201,7 @@
   --deck-mid: #3D2729;
   --hero-glow: #372426;
   --grid-ink: #564344;
-  --ambient-opacity: .38;
+  --ambient-opacity: .95;
   --scrim: rgb(6 10 13 / 66%);
   --panel-shadow: 0 2px 6px -4px rgb(6 10 13 / 28%);
   --overlay-shadow: 0 16px 48px -16px rgb(0 0 0 / 48%);
@@ -352,9 +352,9 @@
   .action:disabled, .action-secondary:disabled { @apply cursor-not-allowed border-border bg-muted text-muted-foreground opacity-100 shadow-none; }
 }
 
-/* Canvas ở lớp 1 sau toàn bộ nội dung, kể cả các thẻ có transform riêng. */
+/* Canvas trên nội dung; tốc độ giảm chuyển động do vòng vẽ điều khiển. */
 .ambient-leaves { width: 100%; height: 100%; opacity: var(--ambient-opacity); }
-@media (prefers-reduced-motion: reduce), print {
+@media print {
   .ambient-leaves { display: none; }
 }
 /* Đổi độ rộng một lần; chỉ trượt nền của thanh bên, không nội suy kích thước. */

@@ -33,7 +33,7 @@ export function AmbientEffectToggle({ compact = true }: { compact?: boolean }) {
         <ModeIcon mode={mode} />{!compact && "Hiệu ứng nền"}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="end" sideOffset={10} collisionPadding={12} className="z-40">
+        <Popover.Positioner align="end" sideOffset={10} collisionPadding={12} className="z-50">
           <Popover.Popup className="panel shell-overlay max-h-[var(--available-height)] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto p-2 text-sm">
             <Popover.Title className="px-3 py-2 font-semibold">Hiệu ứng nền</Popover.Title>
             {(Object.keys(ambientLabels) as AmbientMode[]).map((choice) => (
@@ -44,7 +44,7 @@ export function AmbientEffectToggle({ compact = true }: { compact?: boolean }) {
                 {mode === choice && <Check aria-hidden size={16} className="ml-auto text-brand" />}
               </button>
             ))}
-            {reduced && <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground">Hiệu ứng tạm dừng vì thiết bị đang bật giảm chuyển động.</p>}
+            {reduced && mode !== "off" && <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground">Lá và hoa rơi chậm hơn 50% vì thiết bị đang bật giảm chuyển động.</p>}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
