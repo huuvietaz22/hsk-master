@@ -5,10 +5,11 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "import:content": "tsx prisma/import-content.ts"
+    "import:content": "tsx prisma/import-content.ts",
+    "upload:audio": "tsx scripts/upload-audio-supabase.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
