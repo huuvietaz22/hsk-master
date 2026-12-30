@@ -17,7 +17,15 @@ export async function retryConcurrentCreate<T>(write: () => Promise<T>): Promise
 }
 
 export async function getHskOverview(userId: string | null): Promise<HskOverview> {
-  const now = new Date();
+  return (await loadOverview(userId)).overview;
+}
+
+export function getDashboardOverview(userId: string, now: Date, tomorrow: Date) {
+  return loadOverview(userId, now, tomorrow);
+}
+
+async function loadOverview(userId: string | null, now = new Date(), tomorrow?: Date) {
+  const dashboard = !!tomorrow;
   const [units, vocabulary, progress, settings] = await Promise.all([
     prisma.unit.findMany({
       select: { slug: true, hskLevel: true, orderIndex: true, title: true, topic: true, vocabHanziJson: true },
@@ -25,13 +33,17 @@ export async function getHskOverview(userId: string | null): Promise<HskOverview
     }),
     prisma.vocabulary.findMany({ select: { hanzi: true, hsk2Level: true, hsk3Level: true } }),
     userId ? prisma.srsCard.findMany({
-      where: { userId }, select: { vocabHanzi: true, state: true, due: true },
+      where: { userId }, select: { vocabHanzi: true, state: true, due: true, reps: dashboard, lastReview: dashboard },
     }) : [],
     userId ? prisma.userSettings.findUnique({ where: { userId }, select: { targetHskLevel: true, dailyGoalMinutes: true } }) : null,
   ]);
   const dueCount = progress.filter((card) => card.due <= now).length;
   const cards = new Map(progress.map((card) => [card.vocabHanzi, card]));
   const mastered = (hanzi: string) => isMastered(cards.get(hanzi) ?? null);
+  // Thẻ mới chỉ lưu vào bộ sưu tập chưa phải là một từ đã học.
+  const learned = new Set(dashboard ? progress.filter((card) => card.reps > 0 || card.lastReview || isMastered(card)).map((card) => card.vocabHanzi) : []);
+  const learnedByLevel: number[] = [];
+  const lastReviewByUnit = new Map<string, number>();
   const levels = Array.from({ length: 6 }, (_, index) => {
     const level = index + 1;
     // Lộ trình 1–6 theo HSK 2.0, ưu tiên danh sách bài học khi có từ dùng lại.
@@ -40,14 +52,22 @@ export async function getHskOverview(userId: string | null): Promise<HskOverview
       const words = vocabHanziJsonSchema.parse(JSON.parse(vocabHanziJson));
       words.forEach((word) => terms.add(word));
       const count = words.filter(mastered).length;
+      if (dashboard) lastReviewByUnit.set(unit.slug, words.reduce((latest, word) =>
+        Math.max(latest, cards.get(word)?.lastReview?.getTime() ?? 0), 0));
       return {
         ...unit, total: words.length, mastered: count, completed: count > 0 && count === words.length,
         started: words.some((word) => cards.has(word)),
       };
     });
+    if (dashboard) learnedByLevel.push([...terms].filter((word) => learned.has(word)).length);
     return { level, total: terms.size, mastered: [...terms].filter(mastered).length, units: lessons };
   });
-  return { levels, dueCount, targetHskLevel: settings?.targetHskLevel ?? 1, dailyGoalMinutes: settings?.dailyGoalMinutes ?? 20 };
+  return {
+    overview: { levels, dueCount, targetHskLevel: settings?.targetHskLevel ?? 1, dailyGoalMinutes: settings?.dailyGoalMinutes ?? 20 },
+    learnedByLevel, lastReviewByUnit, learnedCount: learned.size,
+    masteredCount: dashboard ? progress.filter(isMastered).length : 0,
+    dueLaterToday: tomorrow ? progress.filter((card) => card.due > now && card.due < tomorrow).length : 0,
+  };
 }
 
 export async function getHskUnit(slug: string, userId: string | null): Promise<UnitDetail | null> {

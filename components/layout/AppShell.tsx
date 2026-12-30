@@ -78,7 +78,7 @@ function StudyShell({ children }: { children: ReactNode }) {
   const compact = tablet || collapsed;
   const { streak } = useTheme();
   const segment = useSelectedLayoutSegment();
-  const current = sections.find((item) => item.href === `/${segment ?? ""}`);
+  const current = sections.find((item) => item.href === (segment === "dashboard" ? "/" : `/${segment ?? ""}`));
   const toggleLabel = compact ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
   const reduced = useMotionReduced();
   return (
