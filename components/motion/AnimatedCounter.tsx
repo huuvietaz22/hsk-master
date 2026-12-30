@@ -34,7 +34,7 @@ export function AnimatedCounter({ value, className }: { value: number; className
   }, [entered, reduced, value, label]);
   return (
     <span className={className}>
-      <span className="relative inline-block tabular-nums" aria-hidden="true">
+      <span className="relative inline-block whitespace-nowrap tabular-nums" aria-hidden="true">
         <span className="invisible">{label}</span>
         <span ref={ref} className="absolute inset-0 text-right">{label}</span>
       </span>

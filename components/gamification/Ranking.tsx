@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight, Crown, Flame, Medal, Trophy } from "lucide-react";
 import type { LeaderboardEntry } from "@/lib/gamification";
@@ -49,10 +50,11 @@ export function Podium({ entries }: { entries: LeaderboardEntry[] }) {
               <span aria-hidden>{entry.initials}</span>
               {i === 0 && <Crown aria-hidden className="absolute -top-7 size-7 -rotate-12 fill-[var(--medal)] text-[var(--medal)]" />}
             </div>
-            <span title={entry.displayName} className="mt-3 line-clamp-2 w-full text-xs font-semibold wrap-anywhere sm:text-base">
+            <span className="mt-3 w-full text-xs font-semibold wrap-anywhere sm:text-base">
               {entry.displayName}{entry.isCurrentUser && <span className="ml-1 text-brand">(Bạn)</span>}
             </span>
-            <strong className="mt-2 text-xs font-semibold tabular-nums wrap-anywhere sm:text-lg">{formatNumber(entry.weeklyXp)} XP</strong>
+            <strong className="mt-2 text-sm font-bold tabular-nums wrap-anywhere sm:text-xl">{formatNumber(entry.weeklyXp)} XP</strong>
+            <span className="mt-1 text-xs text-muted-foreground">{entry.streak} ngày<span className="hidden sm:inline"> liên tiếp</span></span>
             <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[var(--medal)] px-2 py-1 text-[11px] font-bold text-[var(--on-highlight)] sm:px-3 sm:text-sm">
               <Medal aria-hidden size={14} /> Hạng {entry.rank}
             </span>
@@ -64,15 +66,18 @@ export function Podium({ entries }: { entries: LeaderboardEntry[] }) {
 }
 
 export function RankingsTable({ entries }: { entries: LeaderboardEntry[] }) {
+  const others = entries.slice(3);
   return (
     <section className="panel overflow-hidden lg:col-span-7">
-      <h2 className="section-title p-5">Top 20 học viên</h2>
+      <h2 className="section-title p-5">{others.length ? `Hạng 4${others.length > 1 ? `–${entries.length}` : ""} tuần này` : "Xếp hạng tuần"}</h2>
       {entries.length === 0 ? (
         <div className="border-t px-6 py-10 text-center">
           <Trophy aria-hidden className="mx-auto mb-3 text-warning" size={32} />
           <p className="font-medium">Chưa có điểm trong 7 ngày qua</p>
           <Link className="study-link mt-3" href="/hsk">Chọn bài để bắt đầu <ArrowRight size={15} aria-hidden /></Link>
         </div>
+      ) : !others.length ? (
+        <p className="border-t p-5 text-sm text-muted-foreground">Tất cả học viên có XP tuần này đều đã có mặt trên bục vinh danh.</p>
       ) : (
         <table className="w-full table-fixed text-left text-sm">
           <caption className="sr-only">Xếp hạng theo XP trong 7 ngày gần nhất</caption>
@@ -85,8 +90,9 @@ export function RankingsTable({ entries }: { entries: LeaderboardEntry[] }) {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {entries.map((entry) => (
-              <tr key={entry.rank} aria-current={entry.isCurrentUser ? "true" : undefined} className="aria-[current=true]:bg-primary-soft">
+            {others.map((entry, index) => (
+              <tr key={entry.rank} aria-current={entry.isCurrentUser ? "true" : undefined}
+                style={{ "--rank-order": index } as CSSProperties} className="rank-row hover:bg-muted aria-[current=true]:bg-primary-soft">
                 <td className="py-3 text-center font-mono font-semibold tabular-nums">{entry.rank}</td>
                 <th scope="row" className="py-3 pr-2 text-xs font-normal sm:text-sm"><Identity entry={entry} /></th>
                 <td className="py-3 text-right text-xs tabular-nums sm:text-sm">

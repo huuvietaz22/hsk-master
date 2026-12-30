@@ -32,7 +32,10 @@ export function AccountCard({ profile }: { profile: Profile }) {
     event.preventDefault();
     if (busy) return;
     const parsed = profileNameSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
-    if (!parsed.success) return setNotice({ error: parsed.error.issues[0].message });
+    if (!parsed.success) {
+      event.currentTarget.querySelector("input")?.focus();
+      return setNotice({ error: parsed.error.issues[0].message });
+    }
     setBusy(true);
     setNotice(null);
     try {
@@ -92,9 +95,14 @@ export function PasswordCard({ hasPassword, googleLinked, email }: Pick<Profile,
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
+      const field = form.elements.namedItem(String(issue.path[0]));
+      if (field instanceof HTMLInputElement) field.focus();
       return setNotice({ error: issue.path[0] === "currentPassword" ? "Hãy nhập mật khẩu hiện tại (ít nhất 8 ký tự)." : issue.message });
     }
-    if (values.get("confirmPassword") !== parsed.data.newPassword) return setNotice({ error: "Mật khẩu xác nhận không khớp." });
+    if (values.get("confirmPassword") !== parsed.data.newPassword) {
+      form.querySelector<HTMLInputElement>('input[name="confirmPassword"]')?.focus();
+      return setNotice({ error: "Mật khẩu xác nhận không khớp." });
+    }
     setBusy(true);
     setNotice(null);
     try {
@@ -161,7 +169,7 @@ export function QuotaCard({ initial }: { initial: AiQuota }) {
   }, [dateKey, refresh]);
 
   return (
-    <section className="panel space-y-4 p-5 sm:p-6" aria-busy={busy}>
+    <section className="panel flex-1 space-y-4 p-5 sm:p-6" aria-busy={busy}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="section-title flex items-center gap-2"><Sparkles size={21} className="text-brand" /> Trợ lý AI hôm nay</h2>
         <button className="icon-button" aria-label="Cập nhật lượt AI" title="Cập nhật lượt AI" disabled={busy} onClick={refresh}>
@@ -170,10 +178,12 @@ export function QuotaCard({ initial }: { initial: AiQuota }) {
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2" aria-live="polite">
         <span>Đã dùng <strong className="font-mono text-lg tabular-nums">{used}{!isUnlimited && ` / ${quota.quota}`}</strong> lượt</span>
-        <strong className="font-medium">{isUnlimited ? "Không giới hạn" : remaining ? `Còn ${remaining} lượt` : "Đã hết lượt"}</strong>
+        <strong className={`rounded-full px-3 py-1 text-xs font-semibold ${isUnlimited || remaining ? "bg-primary-soft text-brand" : "bg-secondary-soft text-warning-text"}`}>
+          {isUnlimited ? "Không giới hạn" : remaining ? `Còn ${remaining} lượt` : "Đã hết lượt"}
+        </strong>
       </div>
-      {!isUnlimited && <Progress aria-label="Lượt AI đã dùng" aria-valuetext={`${used} trên ${quota.quota} lượt`}
-        value={quota.quota > 0 ? Math.min(100, used / quota.quota * 100) : 0} className="[&_[data-slot=progress-track]]:h-2" />}
+      {!isUnlimited && quota.quota > 0 && <Progress aria-label="Lượt AI đã dùng" aria-valuetext={`${used} trên ${quota.quota} lượt`}
+        value={Math.min(used, quota.quota)} max={quota.quota} className="[&_[data-slot=progress-track]]:h-2.5" />}
       <p className="text-muted-foreground">Lượt dùng được tính lại lúc 0 giờ mỗi ngày theo giờ Việt Nam.</p>
       {failed && <p role="alert" className="text-destructive">Chưa thể cập nhật hạn mức. Hãy thử lại.</p>}
     </section>

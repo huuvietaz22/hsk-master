@@ -103,20 +103,20 @@ export function ToolboxSettings() {
               if (input.validity.valid) changeSettings({ dailyGoalMinutes: input.valueAsNumber });
               else input.value = String(settings.dailyGoalMinutes);
             }} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
-            className="h-10 w-24 rounded-xl border bg-background px-3 font-mono" />
+            className="h-11 w-24 rounded-xl border border-input bg-background px-3 font-mono" />
         </label>
         <label className="flex items-center justify-between gap-4">Cấp độ mục tiêu
           <select value={settings.targetHskLevel} onChange={(event) => changeSettings({ targetHskLevel: Number(event.target.value) })}
-            className="h-10 w-24 rounded-xl border bg-background px-2">
+            className="h-11 w-24 rounded-xl border border-input bg-background px-2">
             {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>HSK {level}</option>)}
           </select>
         </label>
         {([["showPinyin", "Hiện Pinyin"], ["showToneColors", "Màu thanh điệu"], ["showTranslation", "Dịch tiếng Việt"]] as const).map(([key, label]) => (
-          <label className="flex min-h-7 items-center justify-between gap-3" key={key}>{label}
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 pr-1.5" key={key}>{label}
             <Switch aria-label={label} checked={settings[key]} onCheckedChange={(value) => changeSettings({ [key]: value })} />
           </label>
         ))}
-        <label className="flex items-center justify-between">Chế độ tối
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 pr-1.5">Chế độ tối
           <Switch aria-label="Bật chế độ tối" checked={settings.theme === "dark"} onCheckedChange={(dark) => changeSettings({ theme: dark ? "dark" : "light" })} />
         </label>
       </section>

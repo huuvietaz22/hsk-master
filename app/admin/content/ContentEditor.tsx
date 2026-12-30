@@ -29,7 +29,7 @@ function JsonEditor({ column, initial, invalid }: { column: JsonColumn; initial:
     <div className="space-y-2 border-t pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={`cms-${column}`} className="font-medium">{fieldLabels[column]} <span className="font-mono text-xs text-muted-foreground">{column}</span></label>
-        <button type="button" onClick={format} className="study-link min-h-9"><Braces size={16} /> Định dạng JSON</button>
+        <button type="button" onClick={format} className="study-link min-h-11"><Braces size={16} /> Định dạng JSON</button>
       </div>
       <textarea id={`cms-${column}`} name={column} required spellCheck={false} autoCapitalize="none" autoCorrect="off"
         aria-invalid={invalid || formatted === false} value={text} onChange={(event) => { setText(event.target.value); setFormatted(null); }}
@@ -169,7 +169,11 @@ export function ContentEditor({ type, action, onClose, onSaved }: {
           <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
             {removing ? <p className="leading-relaxed">Nội dung này sẽ bị xóa khỏi kho học liệu dùng chung. Bạn không thể hoàn tác thao tác này.</p>
               : !initial ? feedback ? <button className="study-link" type="button" onClick={() => { setFeedback(null); setAttempt(attempt + 1); }}>Thử tải lại</button>
-                : <p role="status">Đang tải nội dung…</p>
+                : <div role="status" className="grid grid-cols-2 gap-4">
+                  <span className="sr-only">Đang tải nội dung…</span>
+                  {[1, 2, 3, 4].map((key) => <div className="shimmer h-14 rounded-xl" key={key} />)}
+                  <div className="shimmer col-span-2 h-36 rounded-xl" />
+                </div>
               : <fieldset disabled={busy} className="min-w-0 space-y-5">
                 <Metadata type={type} initial={initial} invalid={feedback?.field} />
                 {fields[type].json.map((key) => <JsonEditor column={key} key={key} initial={String(initial[key] ?? "")} invalid={feedback?.field === key} />)}

@@ -29,9 +29,9 @@ export default async function AdminPage() {
       </header>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {metrics.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="panel flex flex-col justify-between gap-4 p-4 first:col-span-2 sm:first:col-span-1">
-            <dt className="flex items-start justify-between gap-2 text-[13px] font-medium text-muted-foreground">
-              {label}<Icon size={18} className="shrink-0 text-brand" aria-hidden />
+          <div key={label} className="panel flex flex-col justify-between gap-3 p-4 first:col-span-2 first:bg-primary-soft sm:first:col-span-1">
+            <dt className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
+              {label}<Icon size={18} className="size-9 shrink-0 rounded-xl border bg-card p-2 text-brand" aria-hidden />
             </dt>
             <dd className="font-mono text-2xl font-semibold tabular-nums wrap-anywhere sm:text-3xl">{formatCount(value)}</dd>
           </div>

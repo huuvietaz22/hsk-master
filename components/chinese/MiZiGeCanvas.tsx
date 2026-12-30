@@ -208,7 +208,7 @@ function WritingPad({ character, onRetry }: { character: string; onRetry: () => 
       <div
         role="group"
         aria-label="Điều khiển luyện viết"
-        className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-12 [&_button]:min-w-0 [&_button]:rounded-xl [&_button]:px-1.5 [&_button]:py-2 [&_button]:whitespace-normal"
+        className="grid grid-cols-2 gap-2 [&_button:disabled]:border-border [&_button:disabled]:bg-muted [&_button:disabled]:text-muted-foreground [&_button:disabled]:opacity-100 [&_button]:h-auto [&_button]:min-h-12 [&_button]:min-w-0 [&_button]:rounded-xl [&_button]:px-1.5 [&_button]:py-2 [&_button]:whitespace-normal"
       >
         <Button type="button" variant="outline" disabled={unavailable || mode === "playing"} onClick={() => run("play")}>
           <Play aria-hidden /> Xem nét mẫu

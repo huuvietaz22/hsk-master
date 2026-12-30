@@ -45,7 +45,7 @@ function Dictionary({ words, review, userId }: PracticeProps & { userId: string 
           <Search size={18} className="shrink-0 text-muted-foreground" />
           <input aria-label="Chữ Hán cần tra" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100}
             className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Nhập chữ Hán…" />
-          <button className="action min-h-9 px-3 disabled:opacity-50" disabled={!/\p{Script=Han}/u.test(term)}>Tra từ <ArrowRight size={15} /></button>
+          <button className="action px-3" disabled={!/\p{Script=Han}/u.test(term)}>Tra từ <ArrowRight size={15} /></button>
         </form>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">{review ? "Thẻ đến hạn" : "Từ vựng HSK"}</h2>

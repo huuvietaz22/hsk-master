@@ -6,7 +6,7 @@ import { formatCount } from "../ContentSummary";
 import { UsersTable } from "./UsersTable";
 
 export const metadata = { title: "Quản lý người dùng" };
-const field = "h-11 min-w-0 rounded-xl border border-input bg-background px-3 text-sm";
+const field = "h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-base sm:px-3 sm:text-sm";
 
 export default async function AdminUsersPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -39,20 +39,24 @@ export default async function AdminUsersPage({ searchParams }: {
         <span className="text-sm text-muted-foreground">{formatCount(total)} tài khoản{filtered ? " phù hợp" : ""}</span>
       </div>
       <form action="/admin/users" method="get" role="search" key={JSON.stringify([q, role, status])}
-        className="panel grid grid-cols-2 items-center gap-3 p-4 lg:flex lg:flex-wrap">
-        <label className="relative col-span-2 min-w-0 lg:flex-1 lg:basis-48">
-          <Search size={17} aria-hidden className="absolute top-3.5 left-3 text-muted-foreground" />
-          <input name="q" type="search" aria-label="Tìm theo tên hoặc email" maxLength={254} defaultValue={q}
-            placeholder="Tìm theo tên hoặc email" className={`${field} w-full pl-10`} />
+        className="panel grid grid-cols-2 items-end gap-3 p-4 text-sm font-medium lg:flex lg:flex-wrap">
+        <label className="relative col-span-2 grid min-w-0 gap-1.5 lg:flex-1 lg:basis-48">Tên hoặc email
+          <Search size={17} aria-hidden className="pointer-events-none absolute bottom-3.5 left-3 text-muted-foreground" />
+          <input name="q" type="search" maxLength={254} defaultValue={q}
+            placeholder="Tìm người dùng…" className={`${field} pl-10 sm:pl-10`} />
         </label>
-        <select name="role" defaultValue={role ?? ""} aria-label="Vai trò" className={field}>
-          <option value="">Mọi vai trò</option><option value="USER">Học viên</option><option value="ADMIN">Admin</option>
-        </select>
-        <select name="status" defaultValue={status ?? ""} aria-label="Trạng thái" className={field}>
-          <option value="">Mọi trạng thái</option><option value="ACTIVE">Hoạt động</option><option value="BANNED">Đã khóa</option>
-        </select>
-        <button type="submit" className="action">Tìm kiếm</button>
-        {filtered && <Link href="/admin/users" className="study-link min-h-10 justify-center">Xóa bộ lọc</Link>}
+        <label className="grid min-w-0 gap-1.5">Vai trò
+          <select name="role" defaultValue={role ?? ""} className={field}>
+            <option value="">Tất cả</option><option value="USER">Học viên</option><option value="ADMIN">Admin</option>
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5">Trạng thái
+          <select name="status" defaultValue={status ?? ""} className={field}>
+            <option value="">Tất cả</option><option value="ACTIVE">Hoạt động</option><option value="BANNED">Đã khóa</option>
+          </select>
+        </label>
+        <button type="submit" className={`action ${filtered ? "" : "col-span-2"}`}>Tìm kiếm</button>
+        {filtered && <Link href="/admin/users" className="study-link min-h-11 justify-center">Xóa bộ lọc</Link>}
       </form>
       <UsersTable users={users} currentId={admin.id} />
       <nav aria-label="Phân trang người dùng" className="flex flex-wrap items-center justify-between gap-3 text-sm">

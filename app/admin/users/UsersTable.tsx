@@ -10,7 +10,7 @@ import type { AdminPatch, AdminUser } from "@/lib/admin-users";
 type Action = "status" | "role" | "quota" | "reset";
 type Selection = { person: AdminUser; action: Action };
 const joined = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short" });
-const button = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
+const button = "inline-flex items-center justify-center gap-1.5 border bg-card px-1.5 text-xs font-medium enabled:hover:border-brand enabled:hover:text-brand";
 
 function describe({ person, action }: Selection) {
   switch (action) {
@@ -122,8 +122,10 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
         <p role="status" className="text-sm wrap-anywhere">{notice}</p>
         <button className="icon-button" aria-label="Đóng thông báo" onClick={() => setNotice("")}><X size={16} /></button>
       </div>}
-      <div className="panel overflow-x-auto" role="region" aria-label="Danh sách người dùng" tabIndex={0} aria-busy={refreshing}>
-        <table className="block w-full text-left text-sm xl:table xl:min-w-[860px]">
+      <div className="panel overflow-hidden" role="region" aria-label="Danh sách người dùng" aria-busy={refreshing}>
+        {refreshing && <div role="status" className="shimmer h-1"><span className="sr-only">Đang cập nhật danh sách…</span></div>}
+        <table className="admin-table block w-full text-left text-sm xl:table">
+          <caption className="sr-only">Tài khoản, vai trò, hoạt động và hạn mức AI</caption>
           <thead className="bg-muted text-xs text-muted-foreground max-xl:sr-only">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">Tài khoản</th>
@@ -132,7 +134,7 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
               <th scope="col" className="px-3 py-3 text-right font-medium">Thẻ SRS</th>
               <th scope="col" className="px-3 py-3 text-right font-medium">Bài thi</th>
               <th scope="col" className="px-3 py-3 text-right font-medium">AI hôm nay</th>
-              <th scope="col" className="w-56 px-4 py-3 font-medium">Thao tác</th>
+              <th scope="col" className="w-64 px-4 py-3 font-medium">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y max-xl:block">
@@ -142,14 +144,14 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
               const admin = person.role === "ADMIN";
               const LockIcon = locked ? LockKeyholeOpen : LockKeyhole;
               return (
-                <tr key={person.id} className="hover:bg-muted/40 max-xl:grid max-xl:grid-cols-6 max-xl:items-center max-xl:gap-y-3 max-xl:p-4">
+                <tr key={person.id} className="max-xl:grid max-xl:grid-cols-6 max-xl:items-center max-xl:gap-y-3 max-xl:p-4">
                   <th scope="row" className="col-span-6 space-y-1 font-normal wrap-anywhere xl:min-w-44 xl:max-w-72 xl:px-4 xl:py-4">
                     <p className="font-medium">{person.name || "Chưa đặt tên"}{self && <span className="ml-1 text-xs text-brand">(Bạn)</span>}</p>
                     <p className="text-[13px] text-muted-foreground">{person.email}</p>
                     <time className="block text-xs text-muted-foreground" dateTime={person.createdAt}>Tham gia {joined.format(new Date(person.createdAt))}</time>
                   </th>
                   <td className="col-span-3 whitespace-nowrap xl:px-3 xl:py-4">{admin ? <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-brand">Admin</span> : "Học viên"}</td>
-                  <td className="col-span-3 max-xl:text-right xl:px-3 xl:py-4"><span className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${locked ? "text-destructive" : "text-success"}`}>
+                  <td className="col-span-3 max-xl:text-right xl:px-3 xl:py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${locked ? "bg-destructive/10 text-danger-text" : "bg-success/10 text-success-text"}`}>
                     {locked ? <LockKeyhole size={14} aria-hidden /> : <CheckCircle2 size={14} aria-hidden />}{locked ? "Đã khóa" : "Hoạt động"}
                   </span></td>
                   <td className="col-span-2 font-mono tabular-nums xl:px-3 xl:py-4 xl:text-right">
@@ -163,7 +165,7 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
                     {person.aiDailyUsed} / {admin ? <span title="Không giới hạn" aria-label="Không giới hạn">∞</span> : person.aiDailyQuota}
                   </td>
                   <td className="col-span-6 xl:px-4 xl:py-3">
-                    <fieldset disabled={refreshing} className="grid min-w-48 grid-cols-2 gap-1.5 sm:max-xl:grid-cols-4" aria-label={`Thao tác với ${person.email}`}>
+                    <fieldset disabled={refreshing} className="grid min-w-0 grid-cols-2 gap-1.5 sm:max-xl:grid-cols-4 xl:min-w-52" aria-label={`Thao tác với ${person.email}`}>
                       <button className={button} disabled={self} title={self ? "Không thể tự khóa tài khoản" : undefined} onClick={() => choose(person, "status")}>
                         <LockIcon size={14} aria-hidden />{locked ? "Mở khóa" : "Khóa"}
                       </button>

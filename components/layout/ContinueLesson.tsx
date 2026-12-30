@@ -39,13 +39,13 @@ export function NextLessonLink(props: LessonProps) {
 export function ContinueLesson(props: LessonProps) {
   const { userId, unit } = useNextLesson(props);
   return (
-    <div className="relative max-w-[88%] sm:max-w-[72%]">
+    <div className="min-w-0 wrap-anywhere">
       <h2 className="text-xs font-semibold tracking-widest text-brand uppercase">{userId ? "Tiếp tục học hôm nay" : "Bắt đầu học HSK"}</h2>
       <p className="mt-3 text-2xl leading-snug font-bold tracking-tight sm:text-[27px]">{unit?.title ?? "Khám phá lộ trình HSK"}</p>
       {unit && <p className="mt-2 text-sm text-foreground/80">
         HSK {unit.hskLevel} · Bài {unit.orderIndex} · {userId ? `${unit.mastered}/${unit.total} từ đã thuộc` : `${unit.total} từ vựng`}
       </p>}
-      <Link href={unit ? `/hsk/${encodeURIComponent(unit.slug)}` : "/hsk"} className="action mt-5">
+      <Link href={unit ? `/hsk/${encodeURIComponent(unit.slug)}` : "/hsk"} className="study-link mt-3 min-h-11">
         {userId && unit?.completed ? "Ôn lại bài" : unit ? "Vào bài học" : "Xem lộ trình"} <ArrowRight size={17} />
       </Link>
     </div>

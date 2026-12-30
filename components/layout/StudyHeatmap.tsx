@@ -19,7 +19,7 @@ export function StudyHeatmap({ days }: { days: StudyDay[] }) {
   const [table, setTable] = useState(false);
   const total = days.reduce((sum, day) => sum + day.minutesStudied, 0);
   return (
-    <section className="panel space-y-4 p-5 sm:p-6 lg:col-span-8">
+    <section id="lich-hoc" className="panel flex scroll-mt-3 flex-col gap-4 p-4 sm:p-6 lg:col-span-7">
       <div className="flex items-start justify-between gap-2">
         <div><h2 className="section-title">30 ngày học gần nhất</h2>
           <p className="mt-1 text-[13px] text-muted-foreground">{total} phút · {dateLabel(days[0].dateKey).slice(0, 5)} – {dateLabel(days[days.length - 1].dateKey).slice(0, 5)}</p>
@@ -28,7 +28,7 @@ export function StudyHeatmap({ days }: { days: StudyDay[] }) {
           {table ? <CalendarDays size={17} /> : <Table2 size={17} />}
         </button>
       </div>
-      {table ? <div className="max-h-52 overflow-auto">
+      {table ? <div className="max-h-72 overflow-auto rounded-xl border px-2" tabIndex={0} role="region" aria-label="Chi tiết từng ngày">
         <table className="w-full text-right text-xs tabular-nums sm:text-sm">
           <caption className="sr-only">Hoạt động học tập trong 30 ngày</caption>
           <thead className="sticky top-0 bg-card"><tr><th className="text-left">Ngày</th><th>Phút</th><th>Thẻ ôn</th><th>Bài xong</th></tr></thead>
@@ -37,31 +37,34 @@ export function StudyHeatmap({ days }: { days: StudyDay[] }) {
           </tr>)}</tbody>
         </table>
       </div> : <>
-        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10 sm:gap-2" aria-label="Số phút học theo ngày">
+        <div className="grid flex-1 grid-cols-6 gap-1.5 sm:grid-cols-10 sm:gap-2 lg:grid-cols-6 xl:grid-cols-10" role="group" aria-label="Số phút học theo ngày">
           {days.map((day, i) => {
             const n = day.minutesStudied;
             const shade = n >= 40 ? 4 : n >= 20 ? 3 : n >= 10 ? 2 : n > 0 ? 1 : 0;
             return (
               <Tooltip key={day.dateKey}>
-                <TooltipTrigger onClick={() => setSelected(i)} onFocus={() => setSelected(i)} aria-pressed={selected === i}
-                  className={cn("relative h-8 min-w-0 rounded-md transition-shadow hover:ring-1 hover:ring-foreground/50", shades[shade],
-                    selected === i && "ring-1 ring-foreground ring-offset-2 ring-offset-card")}>
+                <TooltipTrigger delay={80} onClick={() => setSelected(i)} onFocus={() => setSelected(i)} aria-pressed={selected === i}
+                  className={cn("heat-day relative min-h-11 min-w-0 rounded-lg ring-offset-card hover:ring-2 hover:ring-brand hover:ring-offset-1 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:-translate-y-0.5", shades[shade],
+                    selected === i && "ring-2 ring-foreground ring-offset-1")}>
                   <span className="sr-only"><DayDetails day={day} /></span>
                   <span aria-hidden className={cn("font-mono text-xs tabular-nums", shade === 4 ? "text-on-progress" : "text-foreground")}>
                     {day.dateKey.slice(-2)}
                   </span>
                 </TooltipTrigger>
-                <TooltipContent className="leading-5"><DayDetails day={day} /></TooltipContent>
+                <TooltipContent sideOffset={9} className="max-w-[min(16rem,90vw)] rounded-xl px-4 py-3 leading-5 shadow-lg">
+                  <span><strong className="block text-sm">{dateLabel(day.dateKey)} · {n} phút</strong>
+                    {day.cardsReviewed} thẻ ôn · {day.unitsCompleted} bài hoàn thành</span>
+                </TooltipContent>
               </Tooltip>
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span aria-live="polite"><DayDetails day={days[selected]} /></span>
-          <div className="flex items-center gap-1" aria-label="Thang màu số phút học">Ít
-            {shades.map((shade, i) => <span key={shade} title={labels[i]} className={cn("size-3 rounded-xs", shade)} />)}Nhiều
-          </div>
-        </div>
+        <ul aria-label="Thang màu số phút học" className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+          {shades.map((shade, i) => <li key={shade} className="flex items-center gap-1.5">
+            <span aria-hidden className={cn("size-3 rounded-xs", shade)} />{labels[i]}
+          </li>)}
+        </ul>
+        <p aria-live="polite" className="rounded-xl bg-muted px-3 py-2.5 text-sm leading-relaxed tabular-nums"><DayDetails day={days[selected]} /></p>
       </>}
     </section>
   );

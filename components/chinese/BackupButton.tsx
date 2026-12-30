@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useAccountFetch } from "@/lib/use-account-fetch";
 import { useTheme } from "@/components/layout/ThemeProvider";
 
-export function BackupButton({ className }: { className?: string }) {
+export function BackupButton({ className, secondary = false }: { className?: string; secondary?: boolean }) {
   const { flushSettings } = useTheme();
   const accountFetch = useAccountFetch();
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function BackupButton({ className }: { className?: string }) {
   }
   return (
     <div>
-      <button type="button" disabled={busy} onClick={download} className={cn("action", className)}>
+      <button type="button" disabled={busy} onClick={download} className={cn(secondary ? "action-secondary" : "action", className)}>
         {busy ? <LoaderCircle size={17} className="animate-spin" /> : <Download size={17} />}
         {busy ? "Đang tạo bản sao…" : "Tải bản sao lưu"}
       </button>

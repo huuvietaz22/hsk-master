@@ -36,7 +36,9 @@ export function AccountMenu({ compact }: { compact: boolean }) {
   const user = data?.user;
   const active = user?.status === "ACTIVE";
   const admin = active && user.role === "ADMIN";
-  const name = user?.name || user?.email || "Tài khoản";
+  // Bảng xếp hạng có thể được trình chiếu: không hiện thông tin liên hệ của người xem.
+  const publicRanking = pathname === "/leaderboard";
+  const name = publicRanking ? "Tài khoản" : user?.name || user?.email || "Tài khoản";
   const close = () => setOpen(false);
   const badge = admin && <span className="shrink-0 rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-brand">Admin</span>;
 
@@ -46,7 +48,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger aria-label={user ? `Tài khoản: ${name}` : "Đăng nhập hoặc đăng ký"}
+      <Popover.Trigger aria-label={!user ? "Đăng nhập hoặc đăng ký" : publicRanking ? "Tài khoản" : `Tài khoản: ${name}`}
         className={cn("icon-button data-popup-open:bg-muted", compact ? "text-brand" : "h-auto w-full gap-2 px-2 py-1.5 text-left")}>
         {user ? <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-brand">
           {Array.from(name.trim())[0]?.toLocaleUpperCase("vi-VN")}
@@ -56,7 +58,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
             <span className="flex items-center gap-1 text-sm font-semibold text-foreground">
               <span className="truncate">{name}</span>{badge}
             </span>
-            {user.name && user.email && <span className="block truncate text-xs leading-relaxed">{user.email}</span>}
+            {!publicRanking && user.name && user.email && <span className="block truncate text-xs leading-relaxed">{user.email}</span>}
           </span>
           <ChevronDown size={15} className="shrink-0" aria-hidden="true" />
         </>}
@@ -70,7 +72,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
             {user ? (
               <>
                 <div className="mb-1 border-b px-3 pt-1 pb-3 text-xs leading-relaxed wrap-anywhere text-muted-foreground">
-                  {user.name && user.email}
+                  {!publicRanking && user.name && user.email}
                   {!active && <p className="text-destructive">Tài khoản đã bị khóa.</p>}
                 </div>
                 {active && (admin ? [profileLink, adminLink] : [profileLink]).map(({ href, label, icon: Icon }) => (

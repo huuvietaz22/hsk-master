@@ -24,7 +24,7 @@ function Progress({
     >
       {children}
       <ProgressTrack>
-        {percent === null ? <ProgressIndicator className="shimmer w-full" /> : <ProgressFill percent={percent} />}
+        {percent === null ? <ProgressIndicator className="shimmer w-full" /> : <ProgressFill percent={percent} drawOnView />}
       </ProgressTrack>
     </ProgressPrimitive.Root>
   )

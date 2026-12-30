@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, 
 import type { ContentList, ContentRow } from "@/lib/admin-content";
 import { officeCategory, type ContentType } from "@/lib/admin-content-schema";
 import { useAccountFetch } from "@/lib/use-account-fetch";
+import { TableSkeleton } from "../AdminSkeleton";
 import { ContentEditor, type EditorAction } from "./ContentEditor";
 import { categoryLabels, control, levels, typeLabels } from "./fields";
 
@@ -76,26 +77,30 @@ export function ContentManager({ type }: { type: ContentType }) {
 
   return (
     <section className="min-w-0 space-y-4" aria-label={`Quản lý ${typeLabels[type]}`}>
-      <form role="search" onSubmit={search} className="panel flex flex-wrap items-center gap-3 p-4">
-        <label className="relative min-w-0 flex-[1_1_15rem]">
-          <Search aria-hidden size={17} className="absolute top-3.5 left-3 text-muted-foreground" />
+      <form role="search" onSubmit={search} className="panel grid grid-cols-2 items-end gap-3 p-4 text-sm font-medium sm:flex sm:flex-wrap">
+        <label className="relative col-span-2 grid min-w-0 flex-[1_1_15rem] gap-1.5">Từ khóa
+          <Search aria-hidden size={17} className="pointer-events-none absolute bottom-3.5 left-3 text-muted-foreground" />
           <input type="search" aria-label="Từ khóa" maxLength={254} value={term} onChange={(event) => setTerm(event.target.value)}
             placeholder={type === "vocab" ? "Chữ Hán, Pinyin, nghĩa…" : type === "units" ? "Tiêu đề, slug, chủ đề…" : "Tiêu đề hoặc slug…"}
             className={`${control} w-full pl-10`} />
         </label>
-        <select aria-label="Cấp HSK" className={`${control} max-sm:flex-1`} value={query.level}
-          onChange={(event) => request({ ...query, level: event.target.value, q: term.trim(), page: 1 })}>
-          <option value="">Mọi cấp HSK</option>
-          {levels.map((n) => <option value={n} key={n}>HSK {n}</option>)}
-        </select>
-        {type === "office" && <select aria-label="Chủ đề" className={`${control} max-sm:flex-1`} value={query.category}
-          onChange={(event) => request({ ...query, category: event.target.value, q: term.trim(), page: 1 })}>
-          <option value="">Mọi chủ đề</option>
-          {officeCategory.options.map((c) => <option value={c} key={c}>{categoryLabels[c]}</option>)}
-        </select>}
-        <button type="submit" className="min-h-11 rounded-xl border px-4 text-sm font-medium hover:bg-muted">Tìm kiếm</button>
-        {filtered && <button type="button" className="study-link min-h-10" onClick={reset}>Xóa bộ lọc</button>}
-        <button type="button" className="action ml-auto max-sm:w-full" onClick={() => setAction({ kind: "create" })}>
+        <label className="grid min-w-0 gap-1.5">Cấp HSK
+          <select className={control} value={query.level}
+            onChange={(event) => request({ ...query, level: event.target.value, q: term.trim(), page: 1 })}>
+            <option value="">Tất cả</option>
+            {levels.map((n) => <option value={n} key={n}>HSK {n}</option>)}
+          </select>
+        </label>
+        {type === "office" && <label className="grid min-w-0 gap-1.5">Chủ đề
+          <select className={control} value={query.category}
+            onChange={(event) => request({ ...query, category: event.target.value, q: term.trim(), page: 1 })}>
+            <option value="">Tất cả</option>
+            {officeCategory.options.map((c) => <option value={c} key={c}>{categoryLabels[c]}</option>)}
+          </select>
+        </label>}
+        <button type="submit" className="action-secondary" disabled={loading}>Tìm kiếm</button>
+        {filtered && <button type="button" className="study-link min-h-11 justify-center" onClick={reset}>Xóa bộ lọc</button>}
+        <button type="button" className="action ml-auto max-sm:w-full max-sm:even:col-span-2" onClick={() => setAction({ kind: "create" })}>
           <Plus size={17} /> Thêm mới
         </button>
       </form>
@@ -104,7 +109,7 @@ export function ContentManager({ type }: { type: ContentType }) {
         <button type="button" aria-label="Đóng thông báo" className="icon-button ml-auto" onClick={() => setNotice("")}><X size={15} /></button>
       </div>}
       <div className="panel overflow-hidden" aria-busy={loading}>
-        {loading && <p className="p-10 text-center text-sm text-muted-foreground" role="status">Đang tải {typeLabels[type]}…</p>}
+        {loading && <TableSkeleton label={`Đang tải ${typeLabels[type]}…`} />}
         {error && <div className="space-y-3 p-8 text-center text-sm" role="alert">
           <p className="text-destructive">{error}</p><button className="study-link" onClick={() => request(query)}>Thử lại</button>
         </div>}
@@ -113,31 +118,32 @@ export function ContentManager({ type }: { type: ContentType }) {
           {filtered && <button className="study-link" onClick={reset}>Xem tất cả</button>}
         </div>}
         {result && result.items.length > 0 && <>
-          <table className="block w-full text-left text-sm md:table md:table-fixed">
+          <table className="admin-table block w-full text-left text-sm md:table md:table-fixed">
+            <caption className="sr-only">Danh sách {typeLabels[type]}</caption>
             <thead className="bg-muted text-xs text-muted-foreground max-md:sr-only">
               <tr>
                 <th className="w-[32%] px-4 py-3 font-medium" scope="col">{type === "vocab" ? "Chữ Hán / Pinyin" : "Tiêu đề / Slug"}</th>
                 <th className="px-3 py-3 font-medium" scope="col">{{ vocab: "Nghĩa tiếng Việt", units: "Bài / Chủ đề", exams: "Thời gian", office: "Chủ đề" }[type]}</th>
                 <th className="w-[21%] px-3 py-3 font-medium" scope="col">Cấp độ</th>
-                <th className="w-36 px-4 py-3 text-right font-medium" scope="col">Thao tác</th>
+                <th className="w-44 px-4 py-3 text-right font-medium" scope="col">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y max-md:block">
               {result.items.map((item) => {
                 const { title, subtitle, info, level } = summary(item);
                 return (
-                  <tr key={item.id} className="hover:bg-muted/40 max-md:grid max-md:gap-2 max-md:p-4">
-                    <th scope="row" className="space-y-1 font-normal wrap-anywhere md:px-4 md:py-3">
-                      <p className={type === "vocab" ? "font-zh-sans text-xl font-medium" : "font-semibold"}>{title}</p>
-                      <p className="text-[13px] text-muted-foreground">{subtitle}</p>
+                  <tr key={item.id} className="max-md:grid max-md:gap-2 max-md:p-4">
+                    <th scope="row" className="space-y-1 text-left font-normal wrap-anywhere md:px-4 md:py-3">
+                      <p lang={type === "vocab" ? "zh-CN" : undefined} className={type === "vocab" ? "font-zh-sans text-xl font-medium" : "font-semibold"}>{title}</p>
+                      <p lang={type === "vocab" ? "zh-Latn" : undefined} className="text-sm text-muted-foreground">{subtitle}</p>
                     </th>
                     <td className="wrap-anywhere md:px-3 md:py-3">{info}</td>
                     <td className="text-xs leading-relaxed text-muted-foreground md:px-3 md:py-3">{level}</td>
                     <td className="md:px-3 md:py-3">
                       <div className="flex flex-wrap gap-1 md:justify-end">
-                        <button className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 font-medium hover:bg-muted" aria-label={`Sửa ${title}`}
+                        <button className="inline-flex items-center justify-center gap-1 px-2 font-medium max-md:flex-1 max-md:border hover:bg-muted" aria-label={`Sửa ${title}`}
                           onClick={() => setAction({ kind: "edit", id: item.id, label: title })}><Pencil size={14} /> Sửa</button>
-                        <button className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 font-medium text-destructive hover:bg-primary-soft" aria-label={`Xóa ${title}`}
+                        <button className="inline-flex items-center justify-center gap-1 px-2 font-medium max-md:flex-1 max-md:border text-destructive hover:bg-primary-soft" aria-label={`Xóa ${title}`}
                           onClick={() => setAction({ kind: "delete", id: item.id, label: `${title} · ${subtitle}` })}><Trash2 size={14} /> Xóa</button>
                       </div>
                     </td>
