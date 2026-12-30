@@ -41,7 +41,7 @@
   --color-on-progress: var(--on-primary);
   --color-track: var(--track);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--on-highlight);
+  --color-secondary-foreground: var(--on-cta);
   --color-secondary-soft: var(--secondary-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -69,67 +69,69 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
+  /* Giấy Tuyên · Chu Sa cho nhận diện, Ngọc Bích cho hành động và tiến độ. */
+  --bg-canvas: #FAF7F2;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F7F4EF;
   --bg-paper: var(--bg-surface);
-  --border-subtle: #e2e8f0;
-  --control-border: #64748b;
+  --border-subtle: #EAE2D6;
+  --control-border: #88796C;
   --input: var(--control-border);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-primary: #1F1B18;
+  --text-secondary: #6B625B;
   --text-caption: var(--text-secondary);
-  --heading-accent: #312e81;
-  --brand: #4f46e5;
-  --brand-decoration: #818cf8;
+  --heading-accent: #782C27;
+  --brand: #C83E37;
+  --brand-decoration: #DC8974;
   --primary: var(--brand);
-  --primary-hover: #4338ca;
-  --primary-soft: #eef2ff;
-  --on-primary: #ffffff;
-  --cta: #22c55e;
-  --cta-hover: #16a34a;
-  --on-cta: #0f172a;
-  --cta-edge: #15803d;
-  --progress-ink: #15803d;
-  --track: #e2e8f0;
-  --text-success: #047857;
-  --text-warning: #92400e;
-  --text-danger: #be123c;
-  --success: #15803d;
-  --warning: #f59e0b;
-  --danger: #be123c;
-  --danger-fill: #be123c;
-  --danger-hover: #9f1239;
-  --secondary: #f59e0b;
-  --secondary-soft: #fffbeb;
-  --mint-soft: #dcfce7;
-  --medal-gold: #fbbf24;
-  --medal-silver: #cbd5e1;
-  --medal-bronze: #efa977;
-  --on-highlight: #0f172a;
-  --tone-1: #be123c;
-  --tone-2: #ad4e08;
-  --tone-3: #047857;
-  --tone-4: #1d4ed8;
-  --tone-5: #475569;
-  --heat-1: #bbf7d0;
-  --heat-2: #72df9b;
-  --heat-3: #38bd6b;
-  --review-start: #312e81;
-  --review-end: #4338ca;
-  --review-ink: #ffffff;
-  --review-caption: #e0e7ff;
-  --landscape-paper: #eef2ff;
-  --landscape-ink: #3730a3;
-  --landscape-sun: #6366f1;
-  --deck-back: #c7d2fe;
-  --deck-mid: #e0e7ff;
-  --hero-glow: #e0e7ff;
-  --grid-ink: #c7d2fe;
-  --scrim: rgb(15 23 42 / 36%);
-  --panel-shadow: 0 4px 16px -8px rgb(15 23 42 / 16%);
-  --overlay-shadow: 0 16px 48px -16px rgb(15 23 42 / 26%);
-  --deck-shadow: 0 18px 42px -18px rgb(49 46 129 / 24%);
+  --primary-hover: #A7312D;
+  --primary-soft: #FDF3ED;
+  --on-primary: #FFFFFF;
+  --secondary: #1D7868;
+  --cta: var(--secondary);
+  --cta-hover: #155E52;
+  --on-cta: #FFFFFF;
+  --cta-edge: #124F45;
+  --progress-ink: var(--secondary);
+  --track: #E2E9E3;
+  --text-success: #126354;
+  --text-warning: #80500E;
+  --text-danger: #AA303C;
+  --success: var(--secondary);
+  --warning: #C98A1E;
+  --danger: #B53140;
+  --danger-fill: #B53140;
+  --danger-hover: #912334;
+  --secondary-soft: #FFF4DC;
+  --mint-soft: #E2F2ED;
+  --medal-gold: #E8B355;
+  --medal-silver: #D3D5D0;
+  --medal-bronze: #D99A75;
+  --on-highlight: #1F1B18;
+  --tone-1: #B63434;
+  --tone-2: #97530B;
+  --tone-3: #147162;
+  --tone-4: #365B6A;
+  --tone-5: var(--text-secondary);
+  --heat-1: #D3EAE2;
+  --heat-2: #94CDBD;
+  --heat-3: #56AC99;
+  --review-start: #702924;
+  --review-end: #9B372C;
+  --review-ink: #FFFFFF;
+  --review-caption: #FFEFE7;
+  --landscape-paper: #F9EEDD;
+  --landscape-ink: #235E55;
+  --landscape-sun: var(--brand);
+  --deck-back: #EAC6B6;
+  --deck-mid: #F5DFD0;
+  --hero-glow: #F5E5D2;
+  --grid-ink: #E0CBB8;
+  --ambient-opacity: .54;
+  --scrim: rgb(36 25 19 / 36%);
+  --panel-shadow: 0 4px 16px -8px rgb(78 50 31 / 14%);
+  --overlay-shadow: 0 16px 48px -16px rgb(56 37 23 / 24%);
+  --deck-shadow: 0 18px 42px -18px rgb(113 55 36 / 22%);
   --shell-offset: 0px;
   --sidebar-wide: 14rem;
   --sidebar-rail: 4.5rem;
@@ -148,53 +150,60 @@
 
 .dark {
   color-scheme: dark;
-  --bg-canvas: #0b1120;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
+  /* Mực đêm · dùng mực tối trên nút san hô và ngọc sáng. */
+  --bg-canvas: #0F1216;
+  --bg-surface: #171C24;
+  --bg-subtle: #1D232B;
   --bg-paper: var(--bg-surface);
-  --border-subtle: #29364b;
-  --control-border: #8293aa;
+  --border-subtle: #262F3D;
+  --control-border: #84909E;
   --input: var(--control-border);
-  --text-primary: #f8fafc;
-  --text-secondary: #a8b5c9;
+  --text-primary: #F3EFE8;
+  --text-secondary: #9CA3AF;
   --text-caption: var(--text-secondary);
-  --heading-accent: #e0e7ff;
-  --brand: #a5b4fc;
+  --heading-accent: #FFB6A5;
+  --brand: #E85D55;
+  --brand-decoration: #C87366;
   --primary: var(--brand);
-  --primary-hover: #c7d2fe;
-  --primary-soft: #1e254a;
-  --on-primary: #0f172a;
-  --cta: #4ade80;
-  --cta-hover: #22c55e;
-  --cta-edge: #15803d;
-  --progress-ink: #4ade80;
-  --track: #25344b;
-  --text-success: #6ee7b7;
-  --text-warning: #fcd34d;
-  --text-danger: #fda4af;
-  --success: #4ade80;
-  --danger: #fb7185;
-  --secondary-soft: #352712;
-  --mint-soft: #103638;
-  --tone-1: #fda4af;
-  --tone-2: #fbbf24;
-  --tone-3: #34d399;
-  --tone-4: #60a5fa;
-  --tone-5: #a8b5c9;
-  --heat-1: #134534;
-  --heat-2: #126343;
-  --heat-3: #087c4e;
-  --review-start: #1e254a;
-  --review-end: #3730a3;
-  --landscape-paper: #182342;
-  --landscape-ink: #a5b4fc;
-  --landscape-sun: #818cf8;
-  --deck-back: #39388d;
-  --deck-mid: #272f60;
-  --hero-glow: #22245c;
-  --grid-ink: #3f4873;
-  --scrim: rgb(2 6 23 / 64%);
-  --panel-shadow: 0 2px 6px -4px rgb(2 6 23 / 28%);
+  --primary-hover: #F57D73;
+  --primary-soft: #301E21;
+  --on-primary: #0F1216;
+  --secondary: #38B29A;
+  --cta: var(--secondary);
+  --cta-hover: #59C4AF;
+  --on-cta: #0F1216;
+  --cta-edge: #248574;
+  --progress-ink: var(--secondary);
+  --track: #263834;
+  --text-success: #79D4BF;
+  --text-warning: #F2B34B;
+  --text-danger: #FF9D9B;
+  --success: var(--secondary);
+  --warning: #F2B34B;
+  --danger: #F18482;
+  --secondary-soft: #352815;
+  --mint-soft: #15352F;
+  --medal-gold: var(--warning);
+  --tone-1: #FF887F;
+  --tone-2: #F2B34B;
+  --tone-3: #60C6B1;
+  --tone-4: #88BED1;
+  --tone-5: var(--text-secondary);
+  --heat-1: #17483E;
+  --heat-2: #1A6155;
+  --heat-3: #217465;
+  --review-start: #3E2226;
+  --review-end: #782F2C;
+  --landscape-paper: #24282B;
+  --landscape-ink: #81BEB2;
+  --landscape-sun: var(--brand);
+  --deck-back: #553031;
+  --deck-mid: #3D2729;
+  --hero-glow: #372426;
+  --grid-ink: #564344;
+  --ambient-opacity: .38;
+  --scrim: rgb(6 10 13 / 66%);
+  --panel-shadow: 0 2px 6px -4px rgb(6 10 13 / 28%);
   --overlay-shadow: 0 16px 48px -16px rgb(0 0 0 / 48%);
   --deck-shadow: 0 16px 40px -16px rgb(0 0 0 / 36%);
 }
@@ -268,13 +277,13 @@
   .shell-nav:not([aria-current]) { @apply text-muted-foreground hover:bg-muted hover:text-foreground; }
   .shell-overlay { box-shadow: var(--overlay-shadow); }
   .landing-container { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
-  .landing-hero { background: radial-gradient(ellipse 48% 84% at 78% 42%, var(--hero-glow), transparent 94%), var(--bg-canvas); }
+  .landing-hero { background: radial-gradient(ellipse 48% 84% at 78% 42%, var(--hero-glow), transparent 94%); }
   .hero-aurora { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1; }
   .hero-aurora::before, .hero-aurora::after { content: ""; position: absolute; inset: 0; }
   .hero-aurora::before {
     background:
-      radial-gradient(ellipse 27% 53% at 66% 43%, color-mix(in srgb, var(--cta) 12%, transparent), transparent),
-      radial-gradient(ellipse 28% 44% at 88% 60%, color-mix(in srgb, var(--brand-decoration) 22%, transparent), transparent);
+      radial-gradient(ellipse 30% 58% at 66% 43%, color-mix(in srgb, var(--secondary) 11%, transparent), transparent),
+      radial-gradient(ellipse 26% 48% at 88% 60%, color-mix(in srgb, var(--brand-decoration) 17%, transparent), transparent);
   }
   .hero-aurora::after {
     background: radial-gradient(circle, var(--brand-decoration) 1px, transparent 1.5px) 0 0 / 19px 19px;
@@ -318,7 +327,7 @@
   .trial-card { box-shadow: var(--deck-shadow); }
   .review-hero {
     color: var(--review-ink);
-    background: radial-gradient(ellipse at 90% 90%, rgb(129 140 248 / 20%), transparent 55%),
+    background: radial-gradient(ellipse at 90% 90%, color-mix(in srgb, var(--warning) 16%, transparent), transparent 55%),
       linear-gradient(115deg, var(--review-start), var(--review-end));
     border-color: color-mix(in srgb, var(--brand-decoration) 48%, transparent);
   }
@@ -343,8 +352,13 @@
   .action:disabled, .action-secondary:disabled { @apply cursor-not-allowed border-border bg-muted text-muted-foreground opacity-100 shadow-none; }
 }
 
+/* Canvas ở lớp 1 sau toàn bộ nội dung, kể cả các thẻ có transform riêng. */
+.ambient-leaves { width: 100%; height: 100%; opacity: var(--ambient-opacity); }
+@media (prefers-reduced-motion: reduce), print {
+  .ambient-leaves { display: none; }
+}
 /* Đổi độ rộng một lần; chỉ trượt nền của thanh bên, không nội suy kích thước. */
-.app-shell, .public-shell { padding-top: 1rem; }
+.app-shell, .public-shell { position: relative; z-index: 2; padding-top: 1rem; }
 @media (min-width: 48rem) {
   html { scroll-padding-bottom: 6rem; }
   .app-shell { --shell-offset: var(--sidebar-rail); padding-inline-start: var(--shell-offset); }
@@ -356,7 +370,7 @@
 }
 @media (max-width: 63.999rem) {
   .app-shell .wide-only { display: none; }
-  .landing-hero { background: radial-gradient(ellipse 85% 48% at 50% 72%, var(--hero-glow), transparent), var(--bg-canvas); }
+  .landing-hero { background: radial-gradient(ellipse 85% 48% at 50% 72%, var(--hero-glow), transparent); }
 }
 .app-shell[data-compact="true"] .wide-only { display: none; }
 .sidebar-surface { width: var(--sidebar-wide); transform: translateX(calc(var(--shell-offset) - var(--sidebar-wide))); }

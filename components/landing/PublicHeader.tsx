@@ -6,6 +6,7 @@ import { Menu, X } from "lucide-react";
 import { Popover } from "@base-ui/react/popover";
 import { AcademyLogo } from "@/components/layout/AcademyLogo";
 import { ThemeButton } from "@/components/layout/ThemeProvider";
+import { AmbientEffectToggle } from "@/components/motion/AmbientEffectToggle";
 
 const sections = [
   { href: "/#tinh-nang", label: "Tính năng" },
@@ -24,7 +25,7 @@ export function PublicHeader() {
           {sections.map(({ href, label }) => <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl hover:text-brand">{label}</Link>)}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-          <div className="hidden sm:block"><ThemeButton compact /></div>
+          <div className="hidden sm:flex sm:items-center sm:gap-1"><AmbientEffectToggle /><ThemeButton compact /></div>
           <Link href="/login" className="hidden min-h-11 items-center rounded-xl px-3 text-sm font-medium hover:bg-muted sm:inline-flex">Đăng nhập</Link>
           <Link href="/register" className="action btn-3d px-3 text-sm sm:px-4">Bắt đầu miễn phí</Link>
           <Popover.Root open={open} onOpenChange={setOpen}>
@@ -39,7 +40,10 @@ export function PublicHeader() {
                     {sections.map(({ href, label }) => <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 hover:bg-muted">{label}</Link>)}
                     <Link href="/login" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-brand hover:bg-muted sm:hidden">Đăng nhập</Link>
                   </nav>
-                  <div className="border-t pt-1 sm:hidden"><ThemeButton compact={false} /></div>
+                  <div className="border-t pt-1 sm:hidden">
+                    <AmbientEffectToggle compact={false} />
+                    <ThemeButton compact={false} />
+                  </div>
                 </Popover.Popup>
               </Popover.Positioner>
             </Popover.Portal>

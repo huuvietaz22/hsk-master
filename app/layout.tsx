@@ -5,6 +5,8 @@ import { Be_Vietnam_Pro, JetBrains_Mono, Noto_Sans_SC, Noto_Serif_SC } from "nex
 import { SessionProvider } from "next-auth/react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MotionProvider } from "@/components/motion/MotionProvider";
+import { AmbientEffectProvider } from "@/components/motion/AmbientEffectProvider";
+import { AmbientLeavesCanvas } from "@/components/motion/AmbientLeavesCanvas";
 import { SessionBoundary } from "@/components/layout/SessionBoundary";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -39,7 +41,10 @@ async function AccountLayout({ children }: { children: ReactNode }) {
       <SessionBoundary initialUser={clientSession?.user}>
         <ThemeProvider>
           <TooltipProvider delay={250}>
-            <AppShell>{children}</AppShell>
+            <AmbientEffectProvider>
+              <AmbientLeavesCanvas />
+              <AppShell>{children}</AppShell>
+            </AmbientEffectProvider>
           </TooltipProvider>
         </ThemeProvider>
       </SessionBoundary>

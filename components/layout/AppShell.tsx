@@ -9,6 +9,7 @@ import { Flame, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { LookupProvider } from "@/components/chinese/LookupProvider";
 import { PublicHeader } from "@/components/landing/PublicHeader";
 import { useMotionReduced } from "@/components/motion/MotionProvider";
+import { AmbientEffectToggle } from "@/components/motion/AmbientEffectToggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { AcademyLogo } from "./AcademyLogo";
@@ -124,6 +125,7 @@ function StudyShell({ children }: { children: ReactNode }) {
         <Link href="/" aria-label="HSK Master · Trang chủ" className="flex size-11 shrink-0 items-center justify-center rounded-xl md:hidden"><AcademyLogo compact /></Link>
         <span aria-current="page" className="mr-auto min-w-0 truncate text-sm font-semibold text-heading-accent sm:text-base">{current?.label ?? "HSK Master"}</span>
         <CommandPalette />
+        <AmbientEffectToggle />
         <ThemeButton compact />
         <div aria-hidden className="hidden h-6 border-l lg:block" />
         <div className="hidden min-w-0 max-w-56 lg:block"><AccountMenu compact={false} /></div>
