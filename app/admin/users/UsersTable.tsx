@@ -6,6 +6,7 @@ import { CheckCircle2, LockKeyhole, LockKeyholeOpen, RotateCcw, Settings2, Shiel
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAccountFetch } from "@/lib/use-account-fetch";
 import type { AdminPatch, AdminUser } from "@/lib/admin-users";
+import { UserDetailDrawer } from "./UserDetailDrawer";
 
 type Action = "status" | "role" | "quota" | "reset";
 type Selection = { person: AdminUser; action: Action };
@@ -102,6 +103,7 @@ function ConfirmAction({ selection, onCancel, onSaved }: {
 export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId: string }) {
   const router = useRouter();
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [detail, setDetail] = useState<AdminUser | null>(null);
   const [notice, setNotice] = useState("");
   const [refreshing, refresh] = useTransition();
 
@@ -111,6 +113,7 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
   }
   function saved(message: string) {
     setSelection(null);
+    setDetail(null);
     setNotice(message);
     refresh(() => router.refresh());
   }
@@ -144,10 +147,15 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
               const admin = person.role === "ADMIN";
               const LockIcon = locked ? LockKeyholeOpen : LockKeyhole;
               return (
-                <tr key={person.id} className="max-xl:grid max-xl:grid-cols-6 max-xl:items-center max-xl:gap-y-3 max-xl:p-4">
+                <tr key={person.id} className="cursor-pointer max-xl:grid max-xl:grid-cols-6 max-xl:items-center max-xl:gap-y-3 max-xl:p-4"
+                  onClick={(event) => {
+                    if (!refreshing && event.target instanceof Element && !event.target.closest("button, fieldset")) setDetail(person);
+                  }}>
                   <th scope="row" className="col-span-6 space-y-1 font-normal wrap-anywhere xl:min-w-44 xl:max-w-72 xl:px-4 xl:py-4">
-                    <p className="font-medium">{person.name || "Chưa đặt tên"}{self && <span className="ml-1 text-xs text-brand">(Bạn)</span>}</p>
-                    <p className="text-[13px] text-muted-foreground">{person.email}</p>
+                    <button type="button" aria-haspopup="dialog" disabled={refreshing} className="block max-w-full text-left hover:underline" onClick={() => setDetail(person)}>
+                      <span className="block font-semibold text-brand">{person.name || "Chưa đặt tên"}{self && <span className="ml-1 text-xs">(Bạn)</span>}</span>
+                      <span className="block text-[13px] text-muted-foreground">{person.email}</span>
+                    </button>
                     <time className="block text-xs text-muted-foreground" dateTime={person.createdAt}>Tham gia {joined.format(new Date(person.createdAt))}</time>
                   </th>
                   <td className="col-span-3 whitespace-nowrap xl:px-3 xl:py-4">{admin ? <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-brand">Admin</span> : "Học viên"}</td>
@@ -183,6 +191,7 @@ export function UsersTable({ users, currentId }: { users: AdminUser[]; currentId
           </tbody>
         </table>
       </div>
+      {detail && !selection && <UserDetailDrawer key={detail.id} person={detail} onClose={() => setDetail(null)} onReset={(person) => choose(person, "reset")} />}
       {selection && <ConfirmAction selection={selection} onCancel={() => setSelection(null)} onSaved={saved} />}
     </div>
   );

@@ -12,7 +12,8 @@ export default async function AdminUsersPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const admin = await requireAdminPage();
-  const parsed = parseUserFilters(await searchParams);
+  const input = await searchParams;
+  const parsed = parseUserFilters({ ...input, role: input.role === "ALL" ? undefined : input.role });
   if (!parsed.success) return (
     <section className="panel space-y-4 p-6">
       <h1 className="page-title">Quản lý người dùng</h1>
@@ -46,8 +47,8 @@ export default async function AdminUsersPage({ searchParams }: {
             placeholder="Tìm người dùng…" className={`${field} pl-10 sm:pl-10`} />
         </label>
         <label className="grid min-w-0 gap-1.5">Vai trò
-          <select name="role" defaultValue={role ?? ""} className={field}>
-            <option value="">Tất cả</option><option value="USER">Học viên</option><option value="ADMIN">Admin</option>
+          <select name="role" defaultValue={role ?? "ALL"} className={field}>
+            <option value="ALL">Tất cả</option><option value="USER">Học viên</option><option value="ADMIN">Admin</option>
           </select>
         </label>
         <label className="grid min-w-0 gap-1.5">Trạng thái

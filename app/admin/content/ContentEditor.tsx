@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import { Braces, CheckCheck, LoaderCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAccountFetch } from "@/lib/use-account-fetch";
+import { AdminDrawer } from "../AdminDrawer";
 import { contentError, contentSchemas, fieldLabels, officeCategory, type ContentType, type JsonColumn } from "@/lib/admin-content-schema";
 import { categoryLabels, control, fields, levels, samples, typeLabels } from "./fields";
 
@@ -14,6 +15,42 @@ type Feedback = { error: string; field?: string };
 function pretty(value: string) {
   try { return JSON.stringify(JSON.parse(value), null, 2); }
   catch { return value; }
+}
+
+function QuickFields({ column, text, change }: { column: JsonColumn; text: string; change: (text: string) => void }) {
+  const data = useMemo(() => {
+    try { return JSON.parse(text); } catch { return null; }
+  }, [text]);
+  const examples = column === "examplesJson";
+  const reading = column === "readingJson";
+  const key = reading ? "paragraphs" : "listening";
+  const rows = examples ? data : data?.[key];
+  if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object" && !Array.isArray(row))) return null;
+  const saveRows = (items: unknown[]) => change(JSON.stringify(examples ? items : { ...data, [key]: items }, null, 2));
+  const inputs = examples ? [["zh", "Chữ Hán"], ["py", "Pinyin"], ["vi", "Nghĩa Việt"]] : [["audioUrl", "Đường dẫn audio"]];
+  return (
+    <div className="space-y-3">
+      {reading && <label className="block font-medium">Audio toàn bài
+        <input className={`${control} mt-1 w-full`} value={data.audioUrl ?? ""} onChange={(event) => change(JSON.stringify({ ...data, audioUrl: event.target.value || undefined }, null, 2))} />
+      </label>}
+      {rows.map((row, index) => (
+        <fieldset key={index} className="min-w-0 space-y-2 rounded-xl border bg-muted p-3">
+          <legend className="px-1 font-semibold">{examples ? "Ví dụ" : reading ? "Câu" : "Câu nghe"} {index + 1}</legend>
+          {inputs.map(([name, label]) => (
+            <label key={name} className="block">{label}
+              <input className={`${control} mt-1 w-full bg-card`} value={row[name] ?? ""} onChange={(event) => {
+                const items = rows.slice();
+                items[index] = { ...row, [name]: event.target.value || (name === "audioUrl" ? undefined : "") };
+                saveRows(items);
+              }} />
+            </label>
+          ))}
+          {examples && <button className="min-h-11 text-danger-text" type="button" onClick={() => saveRows(rows.filter((_, i) => i !== index))}>Bỏ ví dụ {index + 1}</button>}
+        </fieldset>
+      ))}
+      {examples && <button className="study-link min-h-11" type="button" onClick={() => saveRows([...rows, { zh: "", py: "", vi: "" }])}>Thêm ví dụ</button>}
+    </div>
+  );
 }
 
 function JsonEditor({ column, initial, invalid }: { column: JsonColumn; initial: string; invalid: boolean }) {
@@ -31,6 +68,9 @@ function JsonEditor({ column, initial, invalid }: { column: JsonColumn; initial:
         <label htmlFor={`cms-${column}`} className="font-medium">{fieldLabels[column]} <span className="font-mono text-xs text-muted-foreground">{column}</span></label>
         <button type="button" onClick={format} className="study-link min-h-11"><Braces size={16} /> Định dạng JSON</button>
       </div>
+      {(["examplesJson", "readingJson", "sectionsJson"].includes(column)) && (
+        <QuickFields column={column} text={text} change={(next) => { setText(next); setFormatted(null); }} />
+      )}
       <textarea id={`cms-${column}`} name={column} required spellCheck={false} autoCapitalize="none" autoCorrect="off"
         aria-invalid={invalid || formatted === false} value={text} onChange={(event) => { setText(event.target.value); setFormatted(null); }}
         rows={column === "vocabHanziJson" ? 4 : 9}
@@ -158,15 +198,9 @@ export function ContentEditor({ type, action, onClose, onSaved }: {
     finally { setBusy(false); }
   }
 
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent showCloseButton={!busy} className={`flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 ${removing ? "sm:max-w-md" : "sm:max-w-3xl"}`}>
-        <div className="space-y-1.5 border-b px-5 py-4 pr-12">
-          <DialogTitle>{title}{removing ? "?" : ""}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{action.kind === "create" ? "Nhập thông tin và kiểm tra các trường JSON trước khi lưu." : action.label}</DialogDescription>
-        </div>
-        <form ref={form} method="post" onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col text-sm" onInput={() => setFeedback(null)}>
-          <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
+  const editor = (
+        <form ref={form} method="post" onSubmit={submit} noValidate className="flex min-h-0 min-w-0 flex-1 flex-col text-sm" onInput={() => setFeedback(null)}>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
             {removing ? <p className="leading-relaxed">Nội dung này sẽ bị xóa khỏi kho học liệu dùng chung. Bạn không thể hoàn tác thao tác này.</p>
               : !initial ? feedback ? <button className="study-link" type="button" onClick={() => { setFeedback(null); setAttempt(attempt + 1); }}>Thử tải lại</button>
                 : <div role="status" className="grid grid-cols-2 gap-4">
@@ -179,7 +213,7 @@ export function ContentEditor({ type, action, onClose, onSaved }: {
                 {fields[type].json.map((key) => <JsonEditor column={key} key={key} initial={String(initial[key] ?? "")} invalid={feedback?.field === key} />)}
               </fieldset>}
           </div>
-          <div className="space-y-3 border-t bg-card px-5 py-4">
+          <div className="shrink-0 space-y-3 border-t bg-card px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {feedback && <p role="alert" className="max-h-24 overflow-auto text-destructive wrap-anywhere">{feedback.error}</p>}
             <div className="flex items-center justify-end gap-3">
               <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-xl border px-4 hover:bg-muted">Hủy</button>
@@ -190,6 +224,20 @@ export function ContentEditor({ type, action, onClose, onSaved }: {
             </div>
           </div>
         </form>
+  );
+  if (editing) return (
+    <AdminDrawer title={`Sửa nhanh ${typeLabels[type]}`} description={action.label} busy={busy} onClose={onClose}>
+      {editor}
+    </AdminDrawer>
+  );
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+      <DialogContent showCloseButton={!busy} className={`flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 ${removing ? "sm:max-w-md" : "sm:max-w-3xl"}`}>
+        <div className="space-y-1.5 border-b px-5 py-4 pr-12">
+          <DialogTitle>{title}{removing ? "?" : ""}</DialogTitle>
+          <DialogDescription className="wrap-anywhere">{action.kind === "create" ? "Nhập thông tin và kiểm tra các trường JSON trước khi lưu." : action.label}</DialogDescription>
+        </div>
+        {editor}
       </DialogContent>
     </Dialog>
   );

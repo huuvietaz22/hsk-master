@@ -12,9 +12,11 @@ const tabs = [
   { type: "office", label: "Văn phòng", icon: BriefcaseBusiness },
 ] as const;
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ type?: string | string[] }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ type?: string | string[]; issue?: string | string[] }> }) {
   await requireAdminPage();
-  const type = contentType.catch("vocab").parse((await searchParams).type);
+  const params = await searchParams;
+  const type = contentType.catch("vocab").parse(params.type);
+  const issue = params.issue === "missingAudio" || params.issue === "missingContent" ? params.issue : "all";
   return (
     <div className="space-y-5">
       <h1 className="page-title">Nội dung CMS</h1>
@@ -26,7 +28,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           </Link>
         ))}
       </nav>
-      <ContentManager key={type} type={type} />
+      <ContentManager key={`${type}-${issue}`} type={type} initialIssue={issue} />
     </div>
   );
 }

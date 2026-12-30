@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth-guard";
 import { contentException, contentFailure, deleteContent, findContent, privateHeaders, updateContent } from "@/lib/admin-content";
-import { contentId, contentType } from "@/lib/admin-content-schema";
+import { contentError, contentId, contentSchemas, contentType } from "@/lib/admin-content-schema";
 
 type Context = { params: Promise<{ type: string; id: string }> };
 const target = z.object({ type: contentType, id: contentId });
@@ -28,8 +28,11 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!input || typeof input !== "object" || Array.isArray(input) || !Object.keys(input).length) {
     return contentFailure("Hãy gửi một đối tượng JSON có ít nhất một trường cần sửa.");
   }
+  const patch = contentSchemas[parsed.data.type].partial().safeParse(input);
+  if (!patch.success) return Response.json(contentError(patch.error), { status: 400, headers: privateHeaders });
+  if (!Object.keys(patch.data).length) return contentFailure("Không có trường hợp lệ để cập nhật.");
   try {
-    const item = await updateContent(parsed.data.type, parsed.data.id, input);
+    const item = await updateContent(parsed.data.type, parsed.data.id, patch.data);
     return Response.json({ item }, { headers: privateHeaders });
   } catch (error) { return contentException(error); }
 }

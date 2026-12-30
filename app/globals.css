@@ -333,6 +333,7 @@
   }
   .review-hero .action:focus-visible { outline-color: var(--review-ink); }
   .admin-table thead { @apply bg-muted text-xs text-muted-foreground; }
+  .admin-table :is(td, th) { overflow-wrap: anywhere; }
   .admin-table thead th { @apply font-semibold; }
   .admin-table tbody tr { @apply transition-colors hover:bg-primary-soft/50 focus-within:bg-primary-soft/50; }
   .admin-table button { @apply min-h-11 rounded-xl transition-colors disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground; }
@@ -426,6 +427,10 @@
   0%, 100% { transform: rotate(0) scale(1); }
   40% { transform: rotate(-6deg) scale(1.12); }
   75% { transform: rotate(4deg) scale(1.04); }
+}
+@keyframes admin-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-drawer { animation: admin-drawer-in 220ms ease-out; }
 }
 @keyframes rank-enter {
   from { opacity: 0; transform: translateY(12px); }

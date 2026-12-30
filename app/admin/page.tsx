@@ -4,6 +4,10 @@ import { requireAdminPage } from "@/lib/auth-guard";
 import { getAdminStats } from "@/lib/admin-stats";
 import { googleCredentials } from "@/lib/auth-providers";
 import { ContentSummary, formatCount } from "./ContentSummary";
+import { ActivityCharts } from "./ActivityCharts";
+import { aiConfiguration, databaseAvailable, getActivity } from "./monitoring";
+import { countMissingAudio } from "./content/quality";
+import { typeLabels } from "./content/fields";
 
 export const metadata = { title: "Tổng quan quản trị" };
 
@@ -13,7 +17,17 @@ const registeredAt = new Intl.DateTimeFormat("vi-VN", {
 
 export default async function AdminPage() {
   await requireAdminPage();
-  const stats = await getAdminStats();
+  const [connected, stats] = await Promise.all([databaseAvailable(), getAdminStats().catch(() => null)]);
+  if (!connected || !stats) return (
+    <section className="panel space-y-3 p-6">
+      <h1 className="page-title">Tổng quan hệ thống</h1>
+      <p role="alert" className="text-danger-text">{connected ? "Đã kết nối DB nhưng không tải được thống kê." : "Không thể kết nối cơ sở dữ liệu."}</p>
+      <a href="/admin" className="action-secondary">Tải lại</a>
+    </section>
+  );
+  const [activity, missingAudio] = await Promise.all([
+    getActivity(stats.dateKey).catch(() => null), countMissingAudio().catch(() => null),
+  ]);
   const metrics = [
     { label: "Tổng người dùng", value: stats.totalUsers, icon: Users },
     { label: "Đăng ký mới · 7 ngày", value: stats.newUsers7d, icon: UserPlus },
@@ -37,8 +51,28 @@ export default async function AdminPage() {
           </div>
         ))}
       </dl>
+      {activity ? <ActivityCharts activity={activity} /> : <p role="alert" className="panel p-5 text-danger-text">Không tải được thống kê theo ngày. Hãy tải lại trang.</p>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <ContentSummary inventory={stats} link />
+        <div className="min-w-0 space-y-5">
+          <section className="panel space-y-4 p-5 text-sm">
+            <h2 className="section-title">Sức khỏe hệ thống &amp; Học liệu</h2>
+            <dl className="space-y-3">
+              <div className="flex flex-wrap justify-between gap-2"><dt>Cơ sở dữ liệu</dt><dd className="font-medium text-success-text">Đã kết nối</dd></div>
+              <div className="flex flex-wrap justify-between gap-2"><dt>Cấu hình AI</dt><dd className="font-medium">{aiConfiguration()}</dd></div>
+            </dl>
+            <div className="space-y-3 border-t pt-4">
+              <h3 className="font-semibold">Thiếu đường dẫn audio{missingAudio && ` · ${formatCount(missingAudio.reduce((sum, row) => sum + row.count, 0))} mục`}</h3>
+              {missingAudio ? <div className="grid grid-cols-2 gap-2">
+                {missingAudio.map(({ type, count }) => <Link key={type} href={`/admin/content?type=${type}&issue=missingAudio`}
+                  className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 hover:bg-primary-soft">
+                  <span className="first-letter:uppercase">{typeLabels[type]}</span><strong className="font-mono text-brand">{formatCount(count)}</strong>
+                </Link>)}
+              </div> : <p role="alert" className="text-danger-text">Chưa kiểm tra được audio.</p>}
+              <p className="text-xs leading-relaxed text-muted-foreground">Kiểm tra đường dẫn đã khai báo, không tải tệp. Bài đọc có thể dùng bản thu toàn bài hoặc đủ âm thanh từng câu. Đề chỉ kiểm tra phần nghe.</p>
+            </div>
+          </section>
+          <ContentSummary inventory={stats} link />
+        </div>
         <section className="panel p-5">
           <h2 className="section-title">Đăng ký gần nhất</h2>
           <ul className="mt-2 divide-y">
