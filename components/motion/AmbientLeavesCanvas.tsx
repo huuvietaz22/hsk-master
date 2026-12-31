@@ -131,6 +131,6 @@ function Leaves({ mode }: { mode: Exclude<AmbientMode, "off"> }) {
 export function AmbientLeavesCanvas() {
   const path = usePathname();
   const { mode } = useAmbientEffect();
-  if (mode === "off" || path.startsWith("/exam")) return null;
+  if (mode === "off" || path.startsWith("/exam") || path.startsWith("/interview")) return null;
   return <Leaves mode={mode} />;
 }

@@ -24,7 +24,7 @@ export function AmbientEffectToggle({ compact = true }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const reduced = useMotionReduced();
-  if (path.startsWith("/exam")) return null;
+  if (path.startsWith("/exam") || path.startsWith("/interview")) return null;
   const label = `Hiệu ứng nền: ${ambientLabels[mode]}`;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>

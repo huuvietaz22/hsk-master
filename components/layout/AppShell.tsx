@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { LayoutGroup, motion } from "framer-motion";
-import { Flame, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowRight, Flame, MessagesSquare, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { LookupProvider } from "@/components/chinese/LookupProvider";
 import { PublicHeader } from "@/components/landing/PublicHeader";
 import { useMotionReduced } from "@/components/motion/MotionProvider";
@@ -20,6 +20,8 @@ import { ThemeButton, useTheme } from "./ThemeProvider";
 import { adminLink, navigation, profileLink } from "./navigation";
 
 const sections = [...navigation, profileLink, adminLink];
+// Điện thoại vào phỏng vấn từ mục Văn phòng, giữ sáu vị trí điều hướng.
+const mobileNavigation = navigation.filter((item) => item.href !== "/interview");
 const tabletQuery = "(min-width: 48rem) and (width < 64rem)";
 function subscribeTablet(notify: () => void) {
   const media = window.matchMedia(tabletQuery);
@@ -31,8 +33,8 @@ function NavItems({ active, compact, mobile = false }: { active: string; compact
   const reduced = useMotionReduced();
   return (
     <LayoutGroup id={mobile ? "mobile-nav" : "sidebar-nav"}>
-      {navigation.map(({ href, label, short, icon: Icon }) => {
-        const selected = active === href;
+      {(mobile ? mobileNavigation : navigation).map(({ href, label, short, icon: Icon }) => {
+        const selected = active === href || (mobile && href === "/office" && active === "/interview");
         const link = (
           <Link key={href} href={href} aria-label={label} aria-current={selected ? "page" : undefined}
             className={cn("shell-nav", mobile
@@ -78,6 +80,7 @@ function StudyShell({ children }: { children: ReactNode }) {
   const compact = tablet || collapsed;
   const { streak } = useTheme();
   const segment = useSelectedLayoutSegment();
+  const path = usePathname();
   const current = sections.find((item) => item.href === (segment === "dashboard" ? "/" : `/${segment ?? ""}`));
   const toggleLabel = compact ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
   const reduced = useMotionReduced();
@@ -131,7 +134,17 @@ function StudyShell({ children }: { children: ReactNode }) {
         <div className="hidden min-w-0 max-w-56 lg:block"><AccountMenu compact={false} /></div>
         <div className="shrink-0 lg:hidden"><AccountMenu compact /></div>
       </header>
-      <main id="noi-dung" className="shell-main" tabIndex={-1}>{children}</main>
+      <main id="noi-dung" className="shell-main" tabIndex={-1}>
+        {path === "/office" && <Link href="/interview" className="panel mb-6 flex items-center gap-3 border-brand/30 bg-primary-soft p-4 transition-colors hover:border-brand sm:gap-4 sm:p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-card text-brand"><MessagesSquare aria-hidden size={23} /></span>
+          <span className="min-w-0 flex-1 space-y-1">
+            <strong className="block text-lg text-heading-accent">Phỏng vấn AI</strong>
+            <span className="block text-sm leading-relaxed text-muted-foreground">Luyện trả lời HR bằng tiếng Trung và nhận góp ý cho từng câu.</span>
+          </span>
+          <ArrowRight className="shrink-0 text-brand" size={20} aria-hidden />
+        </Link>}
+        {children}
+      </main>
       <nav aria-label="Điều hướng di động" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] md:hidden">
         <NavItems active={current?.href ?? ""} compact mobile />
       </nav>
